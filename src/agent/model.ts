@@ -52,10 +52,16 @@ interface TurnOptions {
   readonly maxTokens: number;
   /** Sample this reply: at temperature 0 a model that just repeated itself does so again. */
   readonly sampled?: boolean;
+  /** End the turn once the reply so far holds all the caller reads; a client that streams asks it. */
+  readonly until?: (content: string) => boolean;
+  /** A JSON schema the reply must satisfy, enforced by the runtime where it can. */
+  readonly schema?: Readonly<Record<string, unknown>>;
 }
 
 export interface ModelClient {
   readonly model: string;
+  /** What the client pins on every request (weights, context, sampling), for the evidence. */
+  readonly pins?: Readonly<Record<string, string | number | boolean>>;
   complete(messages: readonly Message[], options: TurnOptions): Promise<Reply>;
 }
 
@@ -100,7 +106,11 @@ export type Post = (
   url: string,
   headers: Record<string, string>,
   body: string,
-  options: { readonly signal: AbortSignal },
+  options: {
+    readonly signal: AbortSignal;
+    /** Asked as the body arrives: true ends the exchange with what has come. */
+    readonly enough?: (text: string) => boolean;
+  },
 ) => Promise<{ readonly status: number; readonly text: string }>;
 
 /**
@@ -108,15 +118,21 @@ export type Post = (
  * answers without streaming sends its headers only when generation ends, and fetch's built-in
  * five-minute headers timeout cut long turns off before the client's own timeout.
  */
-export const nodePost: Post = (url, headers, body, { signal }) =>
+export const nodePost: Post = (url, headers, body, { signal, enough }) =>
   new Promise((settle, fail) => {
     const send = url.startsWith("https:") ? httpsRequest : httpRequest;
     const outgoing = send(url, { method: "POST", headers, signal }, (response) => {
       const chunks: Buffer[] = [];
-      response.on("data", (chunk: Buffer) => chunks.push(chunk));
-      response.on("end", () =>
-        settle({ status: response.statusCode ?? 0, text: Buffer.concat(chunks).toString("utf8") }),
-      );
+      const done = () =>
+        settle({ status: response.statusCode ?? 0, text: Buffer.concat(chunks).toString("utf8") });
+      response.on("data", (chunk: Buffer) => {
+        chunks.push(chunk);
+        if (enough?.(Buffer.concat(chunks).toString("utf8")) !== true) return;
+        // Closing the connection is what tells the server to stop generating.
+        done();
+        outgoing.destroy();
+      });
+      response.on("end", done);
       response.on("error", fail);
     });
     outgoing.on("error", fail);
@@ -143,7 +159,7 @@ export function openAiCompatible(options: {
   const url = `${options.endpoint.replace(/\/+$/, "")}/chat/completions`;
   return {
     model: options.model,
-    async complete(messages, { signal, maxTokens, sampled }) {
+    async complete(messages, { signal, maxTokens, sampled, schema }) {
       let lastProblem = "";
       let failures = 0;
       let waits = 0;
@@ -164,6 +180,14 @@ export function openAiCompatible(options: {
               temperature: sampled === true ? sampledTemperature : 0,
               stream: false,
               max_tokens: maxTokens,
+              ...(schema === undefined
+                ? {}
+                : {
+                    response_format: {
+                      type: "json_schema",
+                      json_schema: { name: "reply", strict: true, schema },
+                    },
+                  }),
             }),
             { signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]) },
           );
@@ -230,7 +254,11 @@ export function openAiCompatible(options: {
 export async function drafted(
   model: ModelClient,
   messages: readonly Message[],
-  options: { readonly signal?: AbortSignal | undefined; readonly maxTokens: number },
+  options: {
+    readonly signal?: AbortSignal | undefined;
+    readonly maxTokens: number;
+    readonly schema?: Readonly<Record<string, unknown>>;
+  },
 ): Promise<{ readonly content: string } & Record<"inputTokens" | "outputTokens", number>> {
   const reply = await model.complete(messages, options);
   const content = reply.content.trim().length > 0 ? reply.content : (reply.reasoning ?? "");

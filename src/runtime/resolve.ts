@@ -1,13 +1,8 @@
 import { type ModelClient, openAiCompatible } from "../agent/model.ts";
 import { capacityAdvice, eligibility } from "./capacity.ts";
 import { endpointCandidate, endpointModels, single } from "./endpoint.ts";
-import {
-  type InstalledModel,
-  listOllama,
-  ollamaBase,
-  ollamaChat,
-  ollamaVersion,
-} from "./ollama.ts";
+import { type InstalledModel, listOllama, ollamaBase, ollamaVersion } from "./ollama.ts";
+import { ollamaChat, thinkingFor } from "./ollama-chat.ts";
 import { probeModel } from "./probe.ts";
 import {
   cachedProbe,
@@ -181,7 +176,13 @@ export async function resolveModel(input: ResolveInput): Promise<ResolvedModel> 
   }
   const installed = await listOllama(base);
   const clientOf = (model: InstalledModel) =>
-    ollamaChat({ base, model: model.name, contextTokens: input.contextTokens });
+    ollamaChat({
+      base,
+      model: model.name,
+      digest: model.digest,
+      contextTokens: input.contextTokens,
+      think: thinkingFor(model.thinking),
+    });
   if (input.model !== "auto") {
     const named = installed.find(
       (one) => one.name === input.model || one.name === `${input.model}:latest`,
@@ -212,7 +213,13 @@ export async function resolveModel(input: ResolveInput): Promise<ResolvedModel> 
   });
   // A probe loads the model; unloading it at once keeps one model resident at a time.
   const probeClient = (model: InstalledModel) =>
-    ollamaChat({ base, model: model.name, contextTokens: input.contextTokens, keepAlive: "0" });
+    ollamaChat({
+      base,
+      model: model.name,
+      contextTokens: input.contextTokens,
+      think: thinkingFor(model.thinking),
+      keepAlive: "0",
+    });
   // Strongest first, until a ready model is found and every one left is smaller with no better
   // record: models tied at the top are all probed, so the policy settles the tie, not the listing.
   const candidates = await probed(installed, identityOf, probeClient, input, (found, rest) =>

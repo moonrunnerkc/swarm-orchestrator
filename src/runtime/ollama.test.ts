@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "../agent/model.ts";
-import { ollamaChat } from "./ollama.ts";
+import { ollamaChat, thinkingFor } from "./ollama-chat.ts";
 
 const turn = { maxTokens: 100 };
 const hangUp = () => Object.assign(new Error("socket hang up"), { code: "ECONNRESET" });
@@ -89,5 +89,94 @@ describe("Ollama's native chat", () => {
       "the reply is not an Ollama chat response: <html>proxy error</html>",
     );
     await expect(chat.complete([], turn)).rejects.toMatchObject({ name: "ModelError" });
+  });
+
+  const line = (content: string, rest: object = {}) =>
+    `${JSON.stringify({ message: { content }, ...rest })}\n`;
+
+  it("reads a streamed reply: its text, its reasoning, and the runtime's counts from the last line", async () => {
+    const text = [
+      `${JSON.stringify({ message: { thinking: "one command" } })}\n`,
+      line("```bash\n"),
+      line("ls\n```"),
+      line("", { done_reason: "stop", prompt_eval_count: 12, eval_count: 7, eval_duration: 2e9 }),
+    ].join("");
+    const { chat } = client([{ status: 200, text }]);
+    expect(await chat.complete([], turn)).toMatchObject({
+      content: "```bash\nls\n```",
+      reasoning: "one command",
+      inputTokens: 12,
+      outputTokens: 7,
+      outputMs: 2000,
+      truncated: false,
+    });
+  });
+
+  it("ends the exchange once the caller has all it reads, and reports no count it did not get", async () => {
+    const chunks = [line("```bash\nls\n```\n"), line("\n```bash\n"), line("rm -rf src\n```")];
+    let sent = 0;
+    const post: Post = async (_url, _headers, _body, { enough }) => {
+      let text = "";
+      for (const chunk of chunks) {
+        text += chunk;
+        sent += 1;
+        if (enough?.(text) === true) break;
+      }
+      return { status: 200, text };
+    };
+    const chat = ollamaChat({ base: "http://x", model: "q", contextTokens: 8192, post });
+    const reply = await chat.complete([], {
+      ...turn,
+      until: (content) => content.includes("\n\n```"),
+    });
+    expect(sent).toBe(2);
+    expect(reply).toMatchObject({ inputTokens: null, outputTokens: null, truncated: false });
+    expect(reply.content).toBe("```bash\nls\n```\n\n```bash");
+  });
+
+  it("pins the context, the sampling, the seed and the thinking on every request, and says so", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const post: Post = async (_url, _headers, body) => {
+      bodies.push(JSON.parse(body));
+      return answered;
+    };
+    const chat = ollamaChat({
+      base: "http://x",
+      model: "q",
+      digest: "abc",
+      contextTokens: 65_536,
+      think: "minimal",
+      post,
+    });
+    const schema = { type: "object" };
+    await chat.complete([], { ...turn, schema });
+    await chat.complete([], { ...turn, sampled: true });
+    expect(bodies[0]).toMatchObject({
+      stream: true,
+      think: "minimal",
+      format: schema,
+      options: { num_ctx: 65_536, num_predict: 100, temperature: 0, top_p: 1, seed: 0 },
+    });
+    expect(bodies[1]).toMatchObject({ options: { temperature: 0.7, seed: 0 } });
+    expect(bodies[1]).not.toHaveProperty("format");
+    expect(chat.pins).toEqual({
+      digest: "abc",
+      num_ctx: 65_536,
+      temperature: 0,
+      top_p: 1,
+      seed: 0,
+      think: "minimal",
+    });
+  });
+
+  it("stops the run on an error the server streams in place of a reply", async () => {
+    const { chat } = client([{ status: 200, text: '{"error":"model failed to load"}\n' }]);
+    await expect(chat.complete([], turn)).rejects.toThrow("model failed to load");
+  });
+
+  it("asks for thinking only of a model that declares a minimal level", () => {
+    expect(thinkingFor([false, "none", "minimal", "low", "high"])).toBe("minimal");
+    expect(thinkingFor([false, "off", "low", "high"])).toBe(false);
+    expect(thinkingFor(undefined)).toBe(false);
   });
 });

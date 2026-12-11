@@ -1,5 +1,6 @@
 import { eligibility } from "./capacity.ts";
-import { listOllama, ollamaBase, ollamaChat, ollamaVersion } from "./ollama.ts";
+import { listOllama, ollamaBase, ollamaVersion } from "./ollama.ts";
+import { ollamaChat, thinkingFor } from "./ollama-chat.ts";
 import { describeRecord } from "./outcomes.ts";
 import { type ProbeResult, probeModel } from "./probe.ts";
 import { cachedProbe, type ModelRecord, modelRecord, withProbe } from "./profile.ts";
@@ -61,7 +62,13 @@ export async function surveyModels(input: {
     if (result === null) {
       input.log(`probing ${model.name}`);
       result = await probeModel(
-        ollamaChat({ base, model: model.name, contextTokens: input.contextTokens, keepAlive: "0" }),
+        ollamaChat({
+          base,
+          model: model.name,
+          contextTokens: input.contextTokens,
+          think: thinkingFor(model.thinking),
+          keepAlive: "0",
+        }),
         input.contextTokens,
       );
       profile = withProbe(profile, identity, result);

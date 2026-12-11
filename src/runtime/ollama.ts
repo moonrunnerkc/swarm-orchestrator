@@ -1,13 +1,4 @@
 import { z } from "zod";
-import {
-  type Message,
-  type ModelClient,
-  ModelError,
-  nodePost,
-  overrun,
-  type Post,
-  sampledTemperature,
-} from "../agent/model.ts";
 
 /** Ollama's address: OLLAMA_HOST where it is set, as Ollama itself reads it, else the default. */
 export function ollamaBase(
@@ -45,6 +36,8 @@ export interface InstalledModel {
    * metadata does not state it.
    */
   readonly attention: readonly LayerShape[] | null;
+  /** The thinking settings the model declares, where it declares any. */
+  readonly thinking?: readonly (string | boolean)[];
 }
 
 const tagsSchema = z.object({
@@ -69,6 +62,7 @@ const tagsSchema = z.object({
 const showSchema = z.object({
   capabilities: z.array(z.string()).optional(),
   model_info: z.record(z.string(), z.unknown()).optional(),
+  thinking: z.object({ values: z.array(z.union([z.string(), z.boolean()])) }).optional(),
 });
 
 /** "35.5B" or "751.63M" as a count. */
@@ -169,116 +163,8 @@ export async function listOllama(base: string): Promise<InstalledModel[]> {
       remote,
       contextLength: read("context_length"),
       attention: stated ? attention : null,
+      ...(shown?.success && shown.data.thinking ? { thinking: shown.data.thinking.values } : {}),
     });
   }
   return models;
-}
-
-const chatSchema = z.object({
-  message: z.object({ content: z.string().optional() }),
-  done_reason: z.string().optional(),
-  prompt_eval_count: z.number().optional(),
-  eval_count: z.number().optional(),
-  total_duration: z.number().optional(),
-  eval_duration: z.number().optional(),
-  prompt_eval_duration: z.number().optional(),
-});
-
-/**
- * Ollama's own chat API, which takes the context size and turns thinking off; its
- * OpenAI-compatible endpoint does neither. Counts and durations come from the runtime.
- */
-const readJson = (text: string): unknown => {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return null;
-  }
-};
-
-export function ollamaChat(options: {
-  readonly base: string;
-  readonly model: string;
-  readonly contextTokens: number;
-  /** How long Ollama keeps the model loaded after a turn; "0" unloads it at once. */
-  readonly keepAlive?: string;
-  readonly post?: Post;
-  readonly timeoutMs?: number;
-}): ModelClient {
-  const send = options.post ?? nodePost;
-  const url = `${options.base}/api/chat`;
-  return {
-    model: options.model,
-    async complete(messages: readonly Message[], { signal, maxTokens, sampled }) {
-      const body = JSON.stringify({
-        model: options.model,
-        messages,
-        stream: false,
-        think: false,
-        keep_alive: options.keepAlive ?? "10m",
-        options: {
-          num_ctx: options.contextTokens,
-          num_predict: maxTokens,
-          temperature: sampled === true ? sampledTemperature : 0,
-        },
-      });
-      let response: { readonly status: number; readonly text: string } | null = null;
-      let retries = 0;
-      // A connection dropped mid-turn is sent again: Ollama may be restarting. One that is gone
-      // refuses the next attempt, which names the step to take.
-      while (response === null) {
-        const limit = options.timeoutMs ?? 900_000;
-        const timeout = AbortSignal.timeout(limit);
-        try {
-          response = await send(url, { "content-type": "application/json" }, body, {
-            signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]),
-          });
-        } catch (error) {
-          if (signal?.aborted) throw error;
-          if (timeout.aborted) return overrun(limit, retries);
-          const code = (error as NodeJS.ErrnoException).code;
-          if (code === "ECONNREFUSED") {
-            throw new ModelError(
-              `Ollama is not answering at ${options.base}: start it with \`ollama serve\` (or open the Ollama app), then run again`,
-              retries,
-            );
-          }
-          if (retries === 2) {
-            const problem = (error instanceof Error && error.message) || code || String(error);
-            throw new ModelError(
-              `Ollama dropped the connection at ${options.base} (${problem}, three attempts in a row): check that \`ollama serve\` is running and that ${options.model} loads (\`ollama run ${options.model}\`), then run again`,
-              retries,
-            );
-          }
-          retries += 1;
-        }
-      }
-      if (response.status !== 200)
-        throw new ModelError(
-          `HTTP ${response.status} from ${url}: ${response.text.slice(0, 300)}`,
-          retries,
-        );
-      const parsed = chatSchema.safeParse(readJson(response.text));
-      if (!parsed.success)
-        throw new ModelError(
-          `the reply is not an Ollama chat response: ${response.text.slice(0, 300)}`,
-          retries,
-        );
-      const reply = parsed.data;
-      return {
-        content: (reply.message.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim(),
-        inputTokens: reply.prompt_eval_count ?? null,
-        outputTokens: reply.eval_count ?? null,
-        inferenceMs:
-          reply.total_duration === undefined ? null : Math.round(reply.total_duration / 1e6),
-        outputMs: reply.eval_duration === undefined ? null : Math.round(reply.eval_duration / 1e6),
-        prefillMs:
-          reply.prompt_eval_duration === undefined
-            ? null
-            : Math.round(reply.prompt_eval_duration / 1e6),
-        retries,
-        truncated: reply.done_reason === "length",
-      };
-    },
-  };
 }

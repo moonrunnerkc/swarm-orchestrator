@@ -75,6 +75,7 @@ export async function runAgent(options: RunOptions): Promise<RunReport> {
       payload: {
         task: options.task,
         model: options.model.model,
+        modelPins: options.model.pins ?? null,
         base,
         head: managed.start.head,
         startingEdits: [...managed.start.paths],
