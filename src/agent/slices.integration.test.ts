@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { RunReport } from "./run.ts";
 import {
+  authorReply,
   authorTest,
   bash,
   type Fixture,
@@ -163,10 +164,10 @@ describe("a task of each kind, end to end", () => {
         ],
         {
           author: [
-            `kind: refactor\n\n\`\`\`claims\n${JSON.stringify([
+            authorReply("refactor", "", [
               { path: "lib/math.mjs", contains: "export const half" },
               { path: "half.mjs", contains: "export const half", absent: true },
-            ])}\n\`\`\`\n`,
+            ]),
           ],
         },
       ),
@@ -263,7 +264,7 @@ const upgradedToTwo = () =>
         },
       ]),
     ],
-    { author: ["kind: upgrade"] },
+    { author: [authorReply("upgrade")] },
   );
 
 /** A test of double(n), as the model or an author apart from it would write one. */

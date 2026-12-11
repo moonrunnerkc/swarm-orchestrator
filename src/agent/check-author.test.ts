@@ -11,7 +11,7 @@ import { createPolicyGuard, defaultShellAllowlist } from "../tools/policy-guard.
 import { ownUndefinedName, plainOutput } from "./authored-validation.ts";
 import { authorChecks } from "./check-author.ts";
 import { testConventions } from "./test-conventions.ts";
-import { authorTest, halfTest, scripted } from "./test-doubles.ts";
+import { authorReply, authorTest, halfTest, scripted } from "./test-doubles.ts";
 
 /** A node:test repository with half(n) broken, as the run's worktree is before the first edit. */
 async function base() {
@@ -98,7 +98,9 @@ describe("the check author", () => {
     });
     expect(authored.test).toBeNull();
     // The same reason twice: no third attempt.
-    expect(authored.failure).toMatch(/2 attempts were rejected: the reply has no `kind/);
+    expect(authored.failure).toMatch(
+      /2 attempts were rejected: the reply is not the JSON object asked for/,
+    );
   });
 
   it("tries a third time only where the second was refused for a new reason", async () => {
@@ -173,7 +175,7 @@ describe("the check author", () => {
     ];
     const authored = await authorChecks({
       model: scripted([], {
-        author: [`kind: refactor\n\n\`\`\`claims\n${JSON.stringify(claims)}\n\`\`\`\n`],
+        author: [authorReply("refactor", "", claims)],
       }),
       chokepoint,
       evidence,
@@ -195,7 +197,7 @@ describe("a refactor claim about a file the base lacks", () => {
     const claims = [{ path: "tracemantle/history/history_io.py", symbol: "load_ledger" }];
     const authored = await authorChecks({
       model: scripted([], {
-        author: [`kind: refactor\n\n\`\`\`claims\n${JSON.stringify(claims)}\n\`\`\`\n`],
+        author: [authorReply("refactor", "", claims)],
       }),
       chokepoint,
       evidence,

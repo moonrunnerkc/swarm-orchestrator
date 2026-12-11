@@ -91,12 +91,15 @@ function answeringAuthor(model: ModelClient): ModelClient {
   };
 }
 
+/** An author's reply in the form the harness asks for. */
+export const authorReply = (kind: string, test = "", claims: readonly unknown[] = []) =>
+  JSON.stringify({ kind, test, claims });
+
 /** An author's reply that names a kind and writes nothing: no independent check results. */
-export const noAuthoredCheck = "kind: other";
+export const noAuthoredCheck = authorReply("other");
 
 /** An author's reply that writes one test file, run beside the fixture's own test. */
-export const authorTest = (kind: string, test: string) =>
-  `kind: ${kind}\n\n\`\`\`test\n${test}\`\`\`\n`;
+export const authorTest = (kind: string, test: string) => authorReply(kind, test);
 
 /** The check an author would write for the fixture's task, apart from any change. */
 export const authoredHalf = authorTest("fix", halfTestText("half(4) is 2, written apart"));

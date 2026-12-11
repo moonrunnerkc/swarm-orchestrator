@@ -100,8 +100,11 @@ describe("the packed agent against the packed verifier", () => {
     const reply = `\`\`\`requirements\n${JSON.stringify(record)}\n\`\`\`\n${completionMarker}`;
     const fix = "```bash\ncat > half.mjs <<'EOF'\nexport const half = (n) => n / 2;\nEOF\n```";
     // The check author's call comes first: a test of the task, written apart from the change.
-    const authored =
-      'kind: fix\n\n```test\nimport { test } from "node:test";\nimport assert from "node:assert/strict";\nimport { half } from "../half.mjs";\ntest("half(4) is 2", () => assert.equal(half(4), 2));\n```\n';
+    const authored = JSON.stringify({
+      kind: "fix",
+      test: 'import { test } from "node:test";\nimport assert from "node:assert/strict";\nimport { half } from "../half.mjs";\ntest("half(4) is 2", () => assert.equal(half(4), 2));\n',
+      claims: [],
+    });
     const stub = await startStubModel({ replies: [authored, fix, reply] });
     const swarm = join(prefix, "node_modules", ".bin", "swarm");
     const child = spawn(

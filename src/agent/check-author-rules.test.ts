@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseAuthor } from "./author-prompt.ts";
+import { authorSchema, parseAuthor } from "./author-prompt.ts";
 import {
   foreignError,
   misusedMatcher,
@@ -23,24 +23,41 @@ describe("an authored check failing at the base for a reason no change removes",
 
 describe("an author's reply", () => {
   it("reads the kind, the test and the claims", () => {
-    const reply = 'kind: refactor\n\n```claims\n[{"path": "a.py", "contains": "def f("}]\n```';
-    expect(parseAuthor(reply)).toMatchObject({
+    const claims = [{ path: "a.py", contains: "def f(" }];
+    expect(parseAuthor(JSON.stringify({ kind: "refactor", test: "", claims }))).toEqual({
       kind: "refactor",
-      claims: [{ path: "a.py", contains: "def f(" }],
+      test: null,
+      claims,
       problem: null,
     });
-    expect(parseAuthor("kind: feature\n```typescript\nit('x')\n```")).toMatchObject({
+    expect(parseAuthor('{"kind": "feature", "test": "it(\'x\')", "claims": []}')).toEqual({
       kind: "feature",
       test: "it('x')\n",
+      claims: null,
+      problem: null,
     });
   });
 
-  it("says what is wrong with one it cannot use", () => {
+  it("holds the runtime to a schema in which the kind cannot be left out", () => {
+    expect(authorSchema.required).toEqual(["kind", "test", "claims"]);
+    expect(authorSchema.properties.kind.enum).toEqual([
+      "fix",
+      "feature",
+      "refactor",
+      "upgrade",
+      "other",
+    ]);
+  });
+
+  it("reads the object from an endpoint that wrapped it, and says what is wrong with any other", () => {
+    expect(parseAuthor('Here it is:\n```json\n{"kind": "other"}\n```').kind).toBe("other");
     expect(parseAuthor("a test")).toEqual({
       kind: null,
-      problem: "the reply has no `kind: <fix|feature|...>` line",
+      problem: "the reply is not the JSON object asked for",
     });
-    expect(parseAuthor("kind: refactor\n```claims\n[oops\n```").problem).toMatch(/not JSON/);
+    expect(parseAuthor('{"kind": "bugfix", "test": ""}').problem).toMatch(
+      /^the reply's JSON is not the object asked for: kind /,
+    );
   });
 });
 

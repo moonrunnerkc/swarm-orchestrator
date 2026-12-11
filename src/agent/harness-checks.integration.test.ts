@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { excerpt } from "./affected-tests.ts";
 import { failureLine, testsTouched } from "./harness-turn.ts";
 import { asksForTests } from "./requirement-record.ts";
-import { bash, fixture, noAuthoredCheck, scripted, write } from "./test-doubles.ts";
+import { authorReply, bash, fixture, noAuthoredCheck, scripted, write } from "./test-doubles.ts";
 
 const wrong = write("half.mjs", "export const half = (n) => n * 3;");
 const fix = write("half.mjs", "export const half = (n) => n / 2;");
@@ -260,7 +260,7 @@ describe("a refactor's claims after a change", () => {
       "mkdir -p lib && printf 'export const half = (n) => n / 2;\\n' > lib/half.mjs",
     );
     const model = scripted([copy, bash("ls"), bash("pwd"), bash("ls -a")], {
-      author: [`kind: refactor\n\n\`\`\`claims\n${JSON.stringify(claims)}\n\`\`\`\n`],
+      author: [authorReply("refactor", "", claims)],
     });
     const probe = await fixture(
       { "half.mjs": "export const half = (n) => n / 2;\n" },

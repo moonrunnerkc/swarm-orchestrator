@@ -53,10 +53,12 @@ async function main() {
   const tarball = resolve(process.argv[2] ?? "");
   const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
   const verifier = manifest.dependencies["swarm-verify"];
-  const authorReply = await readFile(
-    join(root, "scripts", "release-smoke", `${entryId}.author.md`),
-    "utf8",
-  );
+  // The fixed author's reply, in the form the harness asks for: the kind and the test file.
+  const authorReply = JSON.stringify({
+    kind: "feature",
+    test: await readFile(join(root, "scripts", "release-smoke", `${entryId}.author.txt`), "utf8"),
+    claims: [],
+  });
   // Under RUNNER_TEMP where Actions sets it; a container runtime in a VM may share only some paths.
   const scratch = await realpath(
     await mkdtemp(join(process.env.RUNNER_TEMP ?? tmpdir(), "release-smoke-")),

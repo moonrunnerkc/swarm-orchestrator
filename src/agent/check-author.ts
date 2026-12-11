@@ -5,6 +5,7 @@ import {
   type AuthorKind,
   authorPrompt,
   authorRequest,
+  authorSchema,
   parseAuthor,
   shownFiles,
 } from "./author-prompt.ts";
@@ -93,6 +94,7 @@ export async function authorChecks(input: {
       const reply = await drafted(input.model, messages, {
         signal: input.signal,
         maxTokens: input.turnTokens,
+        schema: authorSchema,
       });
       content = reply.content;
       tokens = {
@@ -130,12 +132,12 @@ export async function authorChecks(input: {
     } else if (parsed.kind === "refactor") {
       const read = await claimsAtBase(input.workspace, parsed.claims ?? [], task);
       reasons.push(...read.reasons);
-      if (parsed.claims === null) reasons.push("the reply has no ```claims block");
+      if (parsed.claims === null) reasons.push("the reply's `claims` is empty");
       if (reasons.length === 0) accepted = { structure: read.kept };
     } else if (parsed.kind !== null) {
       if (path === null || command === null)
         accepted = { failure: "no test runner was recognized, so no authored test can run" };
-      else if (parsed.test === null) reasons.push("the reply has no ```test block");
+      else if (parsed.test === null) reasons.push("the reply's `test` is empty");
       else {
         const test = { requirement: requirement.id, path, command, content: parsed.test };
         const ran = await runAtBase(input.chokepoint, input.workspace, test, task, parsed.kind);
