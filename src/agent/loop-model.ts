@@ -2,7 +2,7 @@ import type { EvidenceRecorder } from "../evidence/session.ts";
 import { estimateTokens } from "./context.ts";
 import type { Usage } from "./loop-types.ts";
 import { type Message, type ModelClient, ModelError, type Reply } from "./model.ts";
-import { readReply } from "./prompt.ts";
+import { firstBlockEnd, readReply } from "./prompt.ts";
 import { withTurn } from "./usage.ts";
 
 export type ModelTurn =
@@ -32,6 +32,8 @@ export async function callModel(input: {
       signal: input.signal,
       maxTokens: input.maxTokens,
       sampled: input.sampled,
+      // A reply's first block is the turn: what a model writes after it is never generated.
+      until: (content) => firstBlockEnd(content) !== null,
     });
   } catch (error) {
     if (!(error instanceof ModelError)) throw error;

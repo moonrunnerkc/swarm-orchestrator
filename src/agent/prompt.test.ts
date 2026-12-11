@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   completionMarker,
+  firstBlockEnd,
   parseReply,
   readReply,
   stepsLeftNotice,
@@ -22,10 +23,43 @@ describe("reading a reply", () => {
     expect(parseReply(`All done.\n${completionMarker}\n`)).toEqual({ kind: "complete" });
   });
 
-  it("refuses two blocks, or neither a block nor the marker", () => {
-    expect(parseReply("```bash\nls\n```\n```bash\npwd\n```").kind).toBe("malformed");
-    expect(parseReply("```bash\nls\n```\n```requirements\n[]\n```").kind).toBe("malformed");
+  it("takes the first of two blocks and says the rest was dropped", () => {
+    expect(parseReply("```bash\nls\n```\n```bash\nrm -rf src\n```")).toEqual({
+      kind: "command",
+      command: "ls",
+      dropped: true,
+    });
+    const then = "```bash\nls src\n```\n\nThen the record:\n\n```requirements\n[]\n```";
+    expect(parseReply(then)).toEqual({ kind: "command", command: "ls src", dropped: true });
+    expect(parseReply("```bash\nls\n```\n```requirements\n[]\n```")).toMatchObject({
+      kind: "command",
+      dropped: true,
+    });
+  });
+
+  it("refuses a reply with neither a block nor the marker", () => {
     expect(parseReply("I think it works.").kind).toBe("malformed");
+  });
+
+  it("ends a streamed reply where its first block closes and another opens", () => {
+    const first = "```bash\nls src\n```";
+    expect(firstBlockEnd(first)).toBeNull();
+    expect(firstBlockEnd(`${first}\n\nNow I will`)).toBeNull();
+    expect(firstBlockEnd(`${first}\n\n\`\`\`edit a.ts\n<<<<`)).toBe(first.length);
+    // Notes in a bash block of comments are not the turn: the block after them is.
+    expect(firstBlockEnd("```bash\n# plan\n```\n\n```bash\nls\n```")).toBeNull();
+  });
+
+  it("never runs a first block that a fence in its own text may have closed early", () => {
+    const fenceInside = "# Title\n\n```\n\n```bash\nnpm test\n```\n\nmore";
+    for (const reply of [
+      `\`\`\`write README.md\n${fenceInside}\n\`\`\``,
+      `\`\`\`bash\ncat > README.md <<'EOF'\n${fenceInside}\nEOF\n\`\`\``,
+      "```edit a.md\n<<<<<<< SEARCH\nx\n=======\n```\n\n```bash\nls\n```\n>>>>>>> REPLACE\n```",
+    ]) {
+      expect(firstBlockEnd(reply)).toBeNull();
+      expect(parseReply(reply).kind).toBe("malformed");
+    }
   });
 
   it("takes a requirements block, with or without the marker beside it", () => {
@@ -120,13 +154,17 @@ describe("reading an edit or write block", () => {
     });
     // Another file's block, or a second whole write, is a second change.
     const other = pair("c = 1", "c = 2").replace("edit t.py", "edit u.py");
-    expect(parseReply(`${pair("a = 1", "a = 2")}\n${other}`)).toMatchObject({ kind: "malformed" });
+    expect(parseReply(`${pair("a = 1", "a = 2")}\n${other}`)).toMatchObject({
+      kind: "edit",
+      edit: { path: "t.py", pairs: [{ search: "a = 1", replace: "a = 2" }] },
+      dropped: true,
+    });
   });
 
-  it("refuses an edit block beside another block", () => {
+  it("takes an edit block before another block as the turn", () => {
     expect(parseReply(`${edit}\n\`\`\`bash\nls\n\`\`\``)).toMatchObject({
-      kind: "malformed",
-      reason: expect.stringContaining("the reply has more than one fenced block"),
+      kind: "edit",
+      dropped: true,
     });
   });
 
@@ -138,7 +176,10 @@ describe("reading an edit or write block", () => {
     // Alone, it is still the command it was: it runs, and prints nothing.
     expect(parseReply(bash(notes))).toEqual({ kind: "command", command: notes });
     // A block that runs something is a block, comments or not.
-    expect(parseReply(`${bash("# look\nls")}\n${edit}`)).toMatchObject({ kind: "malformed" });
+    expect(parseReply(`${bash("# look\nls")}\n${edit}`)).toMatchObject({
+      kind: "command",
+      dropped: true,
+    });
   });
 
   it("describes both blocks in the system prompt", () => {

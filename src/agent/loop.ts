@@ -16,7 +16,7 @@ import { callModel, cutNote } from "./loop-model.ts";
 import type { LoopOptions, LoopResult, StopReason, Usage } from "./loop-types.ts";
 import { createVerifyStep } from "./loop-verify.ts";
 import { nudgeAt, progress, type Stall, signatureOf, stopAt } from "./progress.ts";
-import { stepsLeftNotice, systemPrompt, timeLeftNotice } from "./prompt.ts";
+import { droppedNote, stepsLeftNotice, systemPrompt, timeLeftNotice } from "./prompt.ts";
 import { runRequirementsStep } from "./requirements-step.ts";
 import { noUsage } from "./usage.ts";
 
@@ -242,7 +242,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
             : "a command that printed what the run had already seen",
       };
       repeated = ran.same;
-      const answer = circlingNote(ran.note, ran.same, findings);
+      const answer = `${circlingNote(ran.note, ran.same, findings)}${parsed.dropped ? droppedNote : ""}`;
       conversation.add(commandExchange({ ...ran, reply: read.text, result: answer }));
       continue;
     }
@@ -260,7 +260,8 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
       proposal = `a requirements block, recorded as ${proposed.ids} [evidence ${proposed.evidence}]`;
       taken = { news: "-", what: "a requirements block that left the record as it was" };
       if (!parsed.complete) {
-        note(`(${proposal}; the record as it stands is at the top)`, proposed.note, proposal);
+        const said = `${proposed.note}${parsed.dropped ? droppedNote : ""}`;
+        note(`(${proposal}; the record as it stands is at the top)`, said, proposal);
         continue;
       }
     }

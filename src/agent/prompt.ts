@@ -84,10 +84,16 @@ export const systemPrompt = [
   "still judge your change: rewriting a test's expectation does not make a failing original pass.",
 ].join("\n");
 
+/** `dropped`: the reply went on to another block, which was not read. */
 export type ParsedReply =
-  | { readonly kind: "command"; readonly command: string }
-  | { readonly kind: "edit"; readonly edit: FileEdit }
-  | { readonly kind: "requirements"; readonly json: string; readonly complete: boolean }
+  | { readonly kind: "command"; readonly command: string; readonly dropped?: true }
+  | { readonly kind: "edit"; readonly edit: FileEdit; readonly dropped?: true }
+  | {
+      readonly kind: "requirements";
+      readonly json: string;
+      readonly complete: boolean;
+      readonly dropped?: true;
+    }
   | { readonly kind: "complete" }
   | { readonly kind: "malformed"; readonly reason: string };
 
@@ -117,8 +123,47 @@ const oneFile = (edits: readonly { readonly language: string; readonly info: str
   edits.length > 1 &&
   edits.every((one) => one.language === "edit" && one.info.trim() === edits[0]?.info.trim());
 
+const nextBlock =
+  /^[ \t]*\n(?:[\s\S]*?\n)?[ \t]*`{3,}(bash|sh|shell|edit|write|requirements)\b([^\n]*)\n/;
+
+/**
+ * Where a reply's first block ends, when another block opens after it: the first is the turn,
+ * and nothing after it is read or needs generating. Null for a reply of one block, for more
+ * parts of one file's edit, and wherever the first block may have been closed early by a fence
+ * in its own text: a write block, a command with a heredoc, an edit that does not end on its
+ * REPLACE line, or a fence that does not end its line: those are read whole. A bash block of comments alone is notes, not the first block.
+ */
+export function firstBlockEnd(content: string): number | null {
+  for (const match of content.matchAll(fenced)) {
+    const [language = "", body = ""] = [match[2], match[4]];
+    if (language === "write") return null;
+    if (!shells.has(language) && language !== "edit" && language !== "requirements") continue;
+    if (shells.has(language) && !/^[ \t]*[^#\s]/m.test(body)) continue;
+    if (
+      shells.has(language)
+        ? body.includes("<<")
+        : language === "edit" && !/>>>>>>> REPLACE\s*$/.test(body)
+    )
+      return null;
+    const end = match.index + match[0].length;
+    const next = nextBlock.exec(content.slice(end));
+    if (next === null) return null;
+    const sameFile =
+      language === "edit" && next[1] === "edit" && next[2]?.trim() === match[3]?.trim();
+    return sameFile ? null : end;
+  }
+  return null;
+}
+
 export function parseReply(reply: string): ParsedReply {
   const content = reply.replace(markerFence, completionMarker);
+  const cut = firstBlockEnd(content);
+  if (cut !== null) {
+    const first = parseReply(content.slice(0, cut));
+    return first.kind === "malformed" || first.kind === "complete"
+      ? first
+      : { ...first, dropped: true };
+  }
   const blocks = [...content.matchAll(fenced)].map((match) => ({
     language: match[2] ?? "",
     info: match[3] ?? "",
@@ -218,6 +263,10 @@ export function readReply(
     ? { text: content, parsed, fromReasoning: false }
     : { text, parsed: whole, fromReasoning: true };
 }
+
+/** Said with the result of a turn whose reply held more than its first block. */
+export const droppedNote =
+  "\nOnly the first block of your reply was used. Send one block a reply: the next goes in your next reply.";
 
 /** Keeps the start and the end, which is where a command's errors and summaries are. */
 export function truncate(text: string, cap: number = outputCap): string {
