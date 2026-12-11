@@ -3,6 +3,16 @@
 The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
 [moonrunnerkc/swarm-verify](https://github.com/moonrunnerkc/swarm-verify/blob/main/CHANGELOG.md).
 
+## Unreleased
+
+### Changed
+
+- With `--host`, sed and awk programs are no longer parsed. A sed script that only prints,
+  deletes or substitutes opens nothing; any other script, and every awk program, has each piece
+  offered to the path policy, so text inside one that looks like an absolute path is refused
+  where the parser used to tell it from a file. A command a script starts (`sed e`, awk
+  `system`) is no longer detected: it is the residual every allowed interpreter already has.
+
 ## 17.1.1 - 2026-11-27
 
 Requires swarm-verify 3.3.0. A fix release.

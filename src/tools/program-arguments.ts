@@ -1,6 +1,4 @@
 import type { ArgumentGrammar, WordRole } from "./argument-grammars.ts";
-import { readAwkProgram } from "./awk-program.ts";
-import { readSedScript } from "./sed-script.ts";
 import { pathsAWordCouldOpen } from "./word-paths.ts";
 
 /**
@@ -118,20 +116,24 @@ function assignRoles(
   return assigned;
 }
 
-/** The paths the assigned words name, or null where one runs a command or opens what it computes. */
+/**
+ * A sed script read without following sed's grammar: at most two addresses (a line, `$` or a
+ * `/pattern/`) before `p`, `d`, or one substitution whose flags neither write a file nor run a
+ * command. It opens nothing. Any other script, and every awk program, has each piece offered as
+ * a path, so a file it names is ruled on; a command it starts is the residual every allowed
+ * interpreter has.
+ */
+const sedAddress = String.raw`(?:\d+|\$|/(?:\\.|[^/\\\n])*/)`;
+const plainSedScript = new RegExp(
+  String.raw`^(?:${sedAddress}(?:,${sedAddress})?)?(?:[pd]|s([/|#,])(?:\\.|(?!\1)[^\\\n])*\1(?:\\.|(?!\1)[^\\\n])*\1[gIip\d]*)$`,
+);
+
+// The empty script is BSD sed's `-i ''` read the GNU way; it opens nothing either.
+const plainSed = (script: string) => script === "" || plainSedScript.test(script);
+
+/** The paths the assigned words name, or null where a program arrives on standard input. */
 function pathsOfRoles(assigned: readonly Assigned[]): readonly string[] | null {
   const paths: string[] = [];
-  const scripts = assigned.filter((word) => word.role === "sed-script").map((word) => word.text);
-  const read = scripts.map(readSedScript);
-  if (read.some((effects) => effects?.runsCommands === true)) return null;
-  if (read.some((effects) => effects === null)) {
-    // sed joins its `-e` scripts into one program, so where one cannot be followed, where the
-    // others begin is not known either: all of them are read as before.
-    paths.push(...scripts.flatMap(pathsAWordCouldOpen));
-  } else {
-    paths.push(...read.flatMap((effects) => effects?.files ?? []));
-  }
-
   for (const { role, text } of assigned) {
     if (role === "path") {
       paths.push(...pathsAWordCouldOpen(text));
@@ -139,10 +141,9 @@ function pathsOfRoles(assigned: readonly Assigned[]): readonly string[] | null {
       // A program read from standard input is one nothing here sees.
       if (text === "-") return null;
       paths.push(...pathsAWordCouldOpen(text));
-    } else if (role === "awk-program") {
-      const effects = readAwkProgram(text);
-      if (effects?.unreadable === true) return null;
-      paths.push(...(effects === null ? pathsAWordCouldOpen(text) : effects.files));
+    } else if (role === "awk-program" || (role === "sed-script" && !plainSed(text))) {
+      // Quotes come off first: an awk program names the file it prints to in a string.
+      paths.push(...text.split(/["']/).flatMap(pathsAWordCouldOpen));
     } else if (role === "backup-suffix" && text.includes("*") && text.includes("/")) {
       // GNU sed puts the backup where `*` is replaced by the file's name, so a suffix with a
       // slash names a directory; without `*` it is appended to a file's name and stays beside it.

@@ -577,3 +577,7 @@ Checked against the session ledgers of the November 4 runs (`~/.swarm/sessions/<
 - In a run, the drafted acceptance test is a second gate for a task that names expiry (`src/agent/token-expiry.integration.test.ts`). The requirement is fixed anyway: a task can involve a token without spelling out expiry, and a binding passed with `--security-check` gets no drafted test of expiry at all.
 - A check author is shown a file of up to 6,000 characters whole (it was 3,000), and an outline where the whole file no longer fits the budget. The first live run of the invites task drafted a binding for `POST /invites`, a route that does not exist: the 3.2 KB handler had been outlined, and an outline drops the bodies its routes are in. The 16,000 character budget is unchanged.
 - 17.1.1: a fix, with nothing a user passes or reads changed.
+
+## 2026-12-11: host mode stops parsing sed and awk
+
+- The sed and awk grammars (`sed-script.ts`, `awk-program.ts`) are deleted to pay for the source budget. They existed so a host run would not refuse a script's text as a path; host mode now reads the common sed forms with one pattern and offers every piece of anything else. Detecting `sed e` and awk `system` is given up with them: `node -e`, `python -c` and every off-list program auto approval admits can already start a command. Restore the parsers only if host runs measurably lose turns to refused sed or awk text.

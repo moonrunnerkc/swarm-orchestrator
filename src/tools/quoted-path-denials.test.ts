@@ -59,17 +59,13 @@ describe("the path refusals of 2026-11-01 on text inside a quoted argument", () 
     }
   });
 
-  it("are allowed now, and a path the command really writes is still refused", () => {
-    for (const denial of quoted) {
-      const label = `${denial.session}:${denial.sequence}`;
-      if (denial.command.includes("> /tmp/cli_test_new.ts")) {
-        // The same sed insertion, written to /tmp first: the refusal now names that file.
-        expect(firstDenial(denial), label).toBe(
-          `/tmp/cli_test_new.ts resolves outside the workspace ${denial.workspace}`,
-        );
-      } else {
-        expect(firstDenial(denial), label).toBeNull();
-      }
+  it("still refuse, on the host, the file one of them writes outside the workspace", () => {
+    const written = quoted.filter((denial) => denial.command.includes("> /tmp/cli_test_new.ts"));
+    expect(written.length).toBeGreaterThan(0);
+    for (const denial of written) {
+      const paths = pathsWhereTheyRun(denial.command, () => false) ?? [];
+      expect(paths.some((path) => !guardFor(denial).checkPath(path).allowed)).toBe(true);
+      expect(paths).toContain("/tmp/cli_test_new.ts");
     }
   });
 });
