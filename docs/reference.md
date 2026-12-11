@@ -69,11 +69,17 @@ The agent reads `[agent]`:
 
 ```toml
 [agent]
-model = "gemma4:31b"          # or "auto"
+model = "qwen4"               # or "auto"
 max_steps = 50
 max_tokens = 2000000
 turn_tokens = 16384
 ```
+
+With Ollama, every request carries the context size, temperature 0, `top_p` 1 and seed 0, and
+the run's first evidence record holds them with the digest of the weights (`modelPins`). A reply
+is streamed and ended where its first block closes and another opens: one block is one turn,
+and the result says so when more was sent. A model that declares a `minimal` thinking level is
+asked for it and its reasoning is recorded beside the reply; any other model has thinking off.
 
 A command-line option wins over the file. The file is committed with the repository, so it
 cannot choose what only you may: approval of commands (`--approve`), the server a key is sent to

@@ -594,3 +594,12 @@ Checked against the session ledgers of the November 4 runs (`~/.swarm/sessions/<
 - A stall made only of replies in no form still stops as `unusable-replies`, so escalation and the report keep that distinction. Mixed with other turns it is `no-progress`.
 - An exact repeat of the last command is still answered once with a sampled reply, and still gets the open findings in its note. Those are answers to a repeat, not counts.
 - Kept apart: three changes in a row that leave the verifier's findings exactly as they were (`loop-verify.ts`). Each of those turns changes the tree to a state it has not had, so by the signature it is progress; what stalls is the verifier's reading, which only the verify step sees.
+
+## 2026-12-11: first block, schema-held drafts, pinned requests
+
+- The first block of a multi-block reply runs and the rest is dropped with a note. The stream is ended only where another labeled block opens after the first has closed at the end of a line. Where the first block's own text could hold the fence that closed it (a write block, a heredoc, an edit not ending on REPLACE), nothing is cut and the reply is refused as before: running half a command or writing half a file is worse than a lost turn.
+- A turn ended early has no runtime token counts, since the line that carries them is never sent. Its usage is the estimate the loop already uses for runtimes that report none.
+- Only the Ollama client streams. The OpenAI-compatible client reads the same first block from a whole reply; streaming it is in FOLLOW-UPS.
+- The check author's reply is one JSON object under a schema with every field required, so a kind cannot be missing. The reader still takes the object out of prose or a fence, for an endpoint that ignores the schema. The security binding's draft keeps its fenced json form: its schema is the verifier's and is checked there.
+- Thinking: measured on the two documented models with one prompt at the 64K context. inkling-2-mini with thinking `false` still spent more tokens than at `minimal` and returned empty turns in live runs; qwen4 with `false` stops reasoning, and its lowest level costs many times the tokens. So `minimal` is asked for only where declared, and off otherwise.
+- The seed is fixed at 0 and sent with a sampled turn too: a sampled turn differs by its temperature, and stays repeatable.

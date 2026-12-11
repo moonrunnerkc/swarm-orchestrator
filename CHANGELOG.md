@@ -13,6 +13,21 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   unreadable, and a path outside the workspace was denied, each at the cost of a model turn,
   inside a boundary that already held. Now a container run refuses only a credential file a
   command names, publishing, and `git stash`. `--approve` applies to `--host` runs.
+- **A reply's first block is the turn.** A reply that held two blocks was refused whole and
+  cost a turn. Now the first block runs, the result says the rest was not read, and with Ollama
+  the reply is streamed and generation ends where a second block opens. A first block that a
+  fence in its own text may have closed early (a write block, a command with a heredoc, an edit
+  that does not end on its REPLACE line) is still read whole and refused, never run in part.
+- **Check drafts are held to a JSON schema.** The check author replies with one object,
+  `{"kind", "test", "claims"}`, enforced by the runtime (`format` on Ollama, `response_format`
+  on an OpenAI-compatible endpoint). A draft that did not open with a `kind:` line used to be
+  rejected, and three such drafts left the run without its check; that form is gone.
+- **Ollama requests are pinned and recorded.** Temperature 0, `top_p` 1, seed 0 and the context
+  size go on every request, and the session's first record holds them with the model's digest.
+- **A model that declares a `minimal` thinking level is asked for it.** With thinking off such
+  a model still reasoned, unseen, and turns came back empty; its reasoning is now read and
+  recorded. Other models keep thinking off.
+- The documented local model is `qwen4`.
 - **One rule decides that a run is going nowhere.** Seven separate rules, each with its own
   count and limit, are one: a turn makes progress when it leaves the tree, the requirements, a
   check's result, or (before the first change) what a command printed in a state the run has

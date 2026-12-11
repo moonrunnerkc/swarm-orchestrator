@@ -17,7 +17,7 @@ memory, probes the strongest candidates until one follows the reply protocol, an
 it chose and why. To choose yourself:
 
 ```sh
-swarm run "<task>" --model gemma4:31b
+swarm run "<task>" --model qwen4      # the local model this documentation is written against
 swarm run "<task>" --endpoint http://127.0.0.1:8000/v1 --model <name the server serves>
 ```
 
