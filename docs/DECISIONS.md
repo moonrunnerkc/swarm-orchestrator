@@ -581,3 +581,8 @@ Checked against the session ledgers of the November 4 runs (`~/.swarm/sessions/<
 ## 2026-12-11: host mode stops parsing sed and awk
 
 - The sed and awk grammars (`sed-script.ts`, `awk-program.ts`) are deleted to pay for the source budget. They existed so a host run would not refuse a script's text as a path; host mode now reads the common sed forms with one pattern and offers every piece of anything else. Detecting `sed e` and awk `system` is given up with them: `node -e`, `python -c` and every off-list program auto approval admits can already start a command. Restore the parsers only if host runs measurably lose turns to refused sed or awk text.
+
+## 2026-12-11: the shell reader leaves the container path
+
+- In a container a command runs as written. The allowlist, approval and workspace containment are a lexical policy the container makes redundant, and each refusal cost a local model a turn. The credential-path denial stays there because invariant 2 names it for every run; nothing else of the reader decides anything in a container.
+- A file edit keeps the whole path policy in both modes: the harness writes it on the host.

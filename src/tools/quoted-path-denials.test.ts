@@ -59,6 +59,17 @@ describe("the path refusals of 2026-11-01 on text inside a quoted argument", () 
     }
   });
 
+  it("are not refused in a container, where only a credential file a command names is", () => {
+    for (const denial of quoted) {
+      const paths = pathsWhereTheyRun(denial.command, () => false) ?? [];
+      const guard = guardFor(denial);
+      expect(
+        paths.map((path) => guard.credentialPath(path)).filter((reason) => reason !== null),
+        `${denial.session}:${denial.sequence}`,
+      ).toEqual([]);
+    }
+  });
+
   it("still refuse, on the host, the file one of them writes outside the workspace", () => {
     const written = quoted.filter((denial) => denial.command.includes("> /tmp/cli_test_new.ts"));
     expect(written.length).toBeGreaterThan(0);

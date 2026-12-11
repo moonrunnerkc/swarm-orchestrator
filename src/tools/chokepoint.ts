@@ -73,9 +73,10 @@ const unreadable =
 
 /**
  * The single way a command the model wrote runs. The request is on the ledger before anything
- * happens, every path a shell word could open goes through the guard, an off-allowlist program
- * is answered by the approval mode, a person or nobody (a refusal), and the outcome is recorded
- * after. A failed ledger write throws and ends the run: unrecorded execution is what this exists
+ * happens and the outcome is recorded after. On the host, every path a shell word could open
+ * goes through the guard and an off-allowlist program is answered by the approval mode, a person
+ * or nobody (a refusal); in a container the command runs as written unless it names a credential
+ * file. A failed ledger write throws and ends the run: unrecorded execution is what this exists
  * to prevent. Denials come back as outcomes, because the model reads them.
  */
 export function createChokepoint(options: ChokepointOptions): Chokepoint {
@@ -146,6 +147,16 @@ export function createChokepoint(options: ChokepointOptions): Chokepoint {
       if (refused !== null) return settle("denied", `denied: ${refused}`, null);
       const root = options.guard.workspaceRoot;
       const paths = pathsWhereTheyRun(command, (path) => isDirectory(resolve(root, path)));
+      if (options.executor.mode === "isolated") {
+        // The container is the boundary: no allowlist, no approval, and a command this cannot
+        // read runs. Only a credential file it names is refused, and the network opens for one
+        // package manager's install and nothing else.
+        const credential = (paths ?? []).map((path) => options.guard.credentialPath(path));
+        const named = credential.find((reason) => reason !== null);
+        if (named !== undefined) return settle("denied", `denied: ${named}`, null);
+        if (onlyComments(command)) return settle("denied", `denied: ${nothingToRun}`, null);
+        return execute(command, settle, isDependencyInstall(command) ? "dependencies" : undefined);
+      }
       // A string the reader cannot read names paths nothing here checked. A person may still run
       // it; auto approval has nobody to judge it, so it is refused rather than run unchecked.
       if (paths === null && options.approval === "auto") {
@@ -176,9 +187,7 @@ export function createChokepoint(options: ChokepointOptions): Chokepoint {
           );
         }
       }
-      // In a container the network opens for one package manager's install and nothing else.
-      const fetching = options.executor.mode === "isolated" && isDependencyInstall(command);
-      return execute(command, settle, fetching ? "dependencies" : undefined);
+      return execute(command, settle);
     },
   };
 

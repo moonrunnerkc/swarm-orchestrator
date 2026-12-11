@@ -7,6 +7,12 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
 
 ### Changed
 
+- **In a container the model's commands run as written.** The shell reader ruled on every
+  command there as it does on the host: `find`, `mkdir`, `rm` and `pnpm` were off the allowlist
+  and asked for approval or were refused, a command with a substitution was refused as
+  unreadable, and a path outside the workspace was denied, each at the cost of a model turn,
+  inside a boundary that already held. Now a container run refuses only a credential file a
+  command names, publishing, and `git stash`. `--approve` applies to `--host` runs.
 - With `--host`, sed and awk programs are no longer parsed. A sed script that only prints,
   deletes or substitutes opens nothing; any other script, and every awk program, has each piece
   offered to the path policy, so text inside one that looks like an absolute path is refused

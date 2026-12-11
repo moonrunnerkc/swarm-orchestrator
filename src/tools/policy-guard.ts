@@ -89,6 +89,8 @@ export interface PolicyGuard {
   readonly childEnvironment: ChildEnvironment;
   /** Resolves a path against the workspace, refusing anything that escapes or is denied. */
   checkPath(candidate: string): PolicyVerdict;
+  /** Why a path names a credential file of the workspace, or null: the one rule a container keeps. */
+  credentialPath(candidate: string): string | null;
   /** Whether the command's executable is on the allowlist. */
   isCommandAllowed(command: string): boolean;
   /**
@@ -115,6 +117,15 @@ export function createPolicyGuard(policy: PolicyGuardRules): PolicyGuard {
   });
 
   const childHome = resolve(policy.childHomeDir);
+
+  // Folded, because macOS and Windows are case-insensitive by default and `.ENV` opens `.env`
+  // there while matching none of the patterns. The fold can only add denials.
+  const credentialIn = (absolutePath: string): string | null => {
+    const workspacePath = relative(workspaceRoot, absolutePath).split(sep).join("/");
+    return credentialPatterns.some((pattern) => pattern.test(`/${workspacePath.toLowerCase()}`))
+      ? `${workspacePath} matches the credential denylist (.env*, *.pem, *.key, .git/, swarm.toml)`
+      : null;
+  };
 
   return {
     workspaceRoot,
@@ -172,21 +183,18 @@ export function createPolicyGuard(policy: PolicyGuardRules): PolicyGuard {
         }
       }
 
-      const workspacePath = relative(workspaceRoot, absolutePath).split(sep).join("/");
-      // Folded, because macOS and Windows are case-insensitive by default and `.ENV` opens
-      // `.env` there while matching none of these patterns. Measured on APFS: reading `.ENV`
-      // returns what `.env` holds, and `realpathSync` hands back the casing it was given rather
-      // than the casing on disk, so nothing upstream normalizes it. Folded whatever the host
-      // filesystem does, because a denial whose verdict depends on which machine ran it is the
-      // defect rather than a property of the machine, and the fold can only add denials.
-      if (credentialPatterns.some((pattern) => pattern.test(`/${workspacePath.toLowerCase()}`))) {
-        return {
-          allowed: false,
-          reason: `${workspacePath} matches the credential denylist (.env*, *.pem, *.key, .git/, swarm.toml)`,
-        };
-      }
+      const credential = credentialIn(absolutePath);
+      if (credential !== null) return { allowed: false, reason: credential };
 
       return { allowed: true, absolutePath };
+    },
+
+    credentialPath(candidate: string): string | null {
+      const named = expandHome(candidate.trim(), homeDirectory);
+      if (named.length === 0 || firstControlCharacter(named) !== null) return null;
+      const requested = isAbsolute(named) ? resolve(named) : resolve(workspaceRoot, named);
+      const absolutePath = resolveThroughLinks(requested, realpath);
+      return isInside(workspaceRoot, absolutePath) ? credentialIn(absolutePath) : null;
     },
 
     isCommandAllowed(command: string): boolean {

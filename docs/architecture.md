@@ -30,8 +30,10 @@ exact published version and used only through its public API.
    tell the change apart. Checks are sealed outside the tree.
 4. **The loop** (`src/agent/loop.ts`). One model turn at a time: a command, a file edit, a
    requirements proposal, or a completion marker. Every command and edit passes through one
-   chokepoint (`src/tools/chokepoint.ts`) under a lexical path policy, in an environment built
-   from scratch. After each change the harness runs the checks and the tests the change reaches.
+   chokepoint (`src/tools/chokepoint.ts`), in an environment built from scratch. In a container
+   a command runs as written unless it names a credential file; with `--host` every path it
+   could open goes through the lexical path policy and an off-allowlist program needs approval.
+   A file edit is written by the harness, so it goes through the path policy either way. After each change the harness runs the checks and the tests the change reaches.
    When they pass it asks the verifier.
 5. **Finalization** (`src/agent/finalize.ts`). Whatever ended the loop, the tree is snapshotted
    as a patch. A verification already held is reused only if it measured exactly that patch

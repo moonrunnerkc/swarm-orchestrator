@@ -38,7 +38,7 @@ commits, pushed code, passing CI and published packages are separate facts.
   platform block at the head of the prompt, the verifier as the judge.
 - `src/tools`: the one execution chokepoint, the executor every command runs through (a
   container from `swarm-verify/execution` by default, the host only with `--host`), and the
-  lexical path policy.
+  lexical path policy the host and file edits run under.
 - `src/conventions`: the approved coding-conventions profile: its file under `SWARM_HOME`, the
   proposal a developer edits and approves, and the snapshot one run works under.
 - `src/evidence`: append-only hash-chained records, canonical JSON, scrubbing with the
@@ -62,7 +62,9 @@ commits, pushed code, passing CI and published packages are separate facts.
    second way to run a command, and no route to the host except the user's `--host`. A
    container that cannot be made blocks the run. Credential paths (`.env*`, `*.pem`, `*.key`,
    `.git/config`, `~/.aws`, `~/.ssh`) are denied by the path policy as well, which is lexical
-   and not a boundary: the container is.
+   and not a boundary: the container is. In a container that denial is the only thing the
+   policy does to a command; the allowlist, approval and workspace containment apply to `--host`
+   and to every file edit, which the harness writes on the host.
 3. Evidence records are append-only and hash-chained. A failed write aborts the run. History
    is never rewritten or silently repaired. Call it tamper-evident evidence, never tamper-proof,
    and keep execution assurance and evidence integrity as separate fields.

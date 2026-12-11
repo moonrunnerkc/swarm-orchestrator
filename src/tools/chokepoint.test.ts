@@ -22,7 +22,11 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-function chokepoint(approval: "ask" | "auto", confirm: ConfirmationPrompt = null) {
+function chokepoint(
+  approval: "ask" | "auto",
+  confirm: ConfirmationPrompt = null,
+  mode: "host" | "isolated" = "host",
+) {
   const guard = createPolicyGuard({
     workspaceRoot: root,
     homeDir: homedir(),
@@ -32,7 +36,8 @@ function chokepoint(approval: "ask" | "auto", confirm: ConfirmationPrompt = null
   });
   return createChokepoint({
     guard,
-    executor: hostExecutor(guard.workspaceRoot, guard.childEnvironment.variables),
+    // The container's stand-in runs on this machine; what is under test is what the chokepoint asks.
+    executor: { ...hostExecutor(guard.workspaceRoot, guard.childEnvironment.variables), mode },
     evidence,
     approval,
     confirm,
@@ -131,5 +136,34 @@ describe("the chokepoint", () => {
     const outside = await run.run("sed -n '/max-budget/w ../escaped.ts' a.ts");
     expect(outside.decision).toBe("denied");
     expect(outside.output).toContain("resolves outside the workspace");
+  });
+  it("runs a command as written in a container: no allowlist, no approval, no unread refusal", async () => {
+    const asked: string[] = [];
+    const refuse: ConfirmationPrompt = async ({ command }) => {
+      asked.push(command);
+      return "no";
+    };
+    const run = chokepoint("ask", refuse, "isolated");
+    for (const command of [
+      "mkdir -p a/b && find . -name b",
+      "rm -rf a",
+      "ls /usr > /dev/null",
+      "echo $(pwd) > /dev/null",
+      "sh -c 'true'",
+    ]) {
+      expect(await run.run(command), command).toMatchObject({ decision: "allowed", exitCode: 0 });
+    }
+    expect(asked).toEqual([]);
+  });
+
+  it("still refuses a credential file, publishing and a stash in a container", async () => {
+    const run = chokepoint("auto", null, "isolated");
+    const secret = await run.run("cat .env.local");
+    expect(secret.decision).toBe("denied");
+    expect(secret.output).toContain("credential denylist");
+    expect((await run.run("cd src && cat ../.git/config")).decision).toBe("denied");
+    expect((await run.run("git push origin main")).decision).toBe("denied");
+    expect((await run.run("git stash")).decision).toBe("denied");
+    expect((await run.run("# nothing")).output).toContain("nothing to run");
   });
 });

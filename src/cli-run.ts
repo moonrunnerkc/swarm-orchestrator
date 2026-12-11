@@ -36,7 +36,7 @@ function count(raw: string | undefined, flag: string): number | undefined {
   return value;
 }
 
-/** A person at a terminal answers off-allowlist commands; with nobody there, they are refused. */
+/** With --host, a person at a terminal answers off-allowlist commands; with nobody there, they are refused. */
 function terminalPrompt(): ConfirmationPrompt {
   if (!process.stdin.isTTY) return null;
   return async (request) => {

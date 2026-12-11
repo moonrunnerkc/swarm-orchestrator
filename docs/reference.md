@@ -57,7 +57,7 @@ Limits and execution:
 | `--max-tokens <n>` | steps times context | Tokens for the whole run, check drafting and review included. |
 | `--turn-tokens <n>` | 16384 | Cap on one reply. |
 | `--max-minutes <n>` | none | Wall time for the whole run, final verification included. |
-| `--approve ask\|auto` | `ask` | Whether a person approves commands off the allowlist. With nobody at a terminal, `ask` refuses them. |
+| `--approve ask\|auto` | `ask` | With `--host`: whether a person approves commands off the allowlist. With nobody at a terminal, `ask` refuses them. In a container nothing is asked: the container is the boundary. |
 | `--host` | off | Run the model's commands and the checks on this machine instead of in containers. Reported as `host, not isolated`. |
 | `--linked-dependencies` | off | With `--host`: verify against the workspace's installed dependencies. Reported as not reproducible. |
 | `--no-apply` | off | Leave the result as a patch file. |
