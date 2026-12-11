@@ -30,15 +30,14 @@ export type VerifyOutcome =
 /**
  * Verifies the tree under the record, the harness's choice once every check passes or the
  * model's when it marks the task complete, and says what follows: complete, blocked, a stop
- * because the only missing piece is evidence no edit can supply, or findings to act on. A second
- * completion on an unchanged tree and record is answered with the same findings once, then stops.
+ * because the only missing piece is evidence no edit can supply, or findings to act on. A
+ * completion on an unchanged tree and record is answered with the same findings, not verified again.
  */
 export function createVerifyStep(input: {
   readonly verify: (record: RequirementRecord) => Promise<Verification>;
   readonly evidence: EvidenceRecorder;
 }) {
   let last: Verification | null = null;
-  let nudged = false;
   let count = 0;
   // The open findings as last read, and how many changes in a row left them as they were.
   let open = "";
@@ -65,13 +64,6 @@ export function createVerifyStep(input: {
       }
       const said = `${by === "harness" ? "every check passed, so the harness verified the tree" : "the task marked complete"}; the verifier found it ${judged.state} [evidence ${evidence}]`;
       if (repeated && by === "model") {
-        if (nudged)
-          return {
-            kind: "stop",
-            stop: "no-progress",
-            reason: "the task was marked complete again with no change since the last verification",
-          };
-        nudged = true;
         return {
           kind: "continue",
           answer: [

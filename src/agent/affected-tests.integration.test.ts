@@ -79,7 +79,7 @@ describe("the declared suite runs whole only where a completion is at stake", ()
     const ran = await (await fixture(modules)).run(model, { maxSteps: 25 });
     expect(ran.stop).toBe("no-progress");
     expect(ran.report.reason).toBe(
-      "6 turns changed neither the tree nor any check's result; every requirement's checks pass, and the change breaks tests that passed at the base: test/twice.test.mjs::twice holds",
+      "6 turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result; the last was a command that printed what the run had already seen; every requirement's checks pass, and the change breaks tests that passed at the base: test/twice.test.mjs::twice holds",
     );
     // The nudge before it says the same.
     expect(model.seen[5]?.at(-1)?.content).toContain(

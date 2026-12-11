@@ -586,3 +586,11 @@ Checked against the session ledgers of the November 4 runs (`~/.swarm/sessions/<
 
 - In a container a command runs as written. The allowlist, approval and workspace containment are a lexical policy the container makes redundant, and each refusal cost a local model a turn. The credential-path denial stays there because invariant 2 names it for every run; nothing else of the reader decides anything in a container.
 - A file edit keeps the whole path policy in both modes: the harness writes it on the host.
+
+## 2026-12-11: one measure of progress in the loop
+
+- The loop had seven rules for a run that is going nowhere, each with its own counter and limit: the same command and output four turns running, a reread of earlier output before the first change, turns after it that changed nothing, a tree put back in an earlier state three times, a requirements block resent, a completion re-marked on an unchanged tree, and replies in no form. They are one rule now (`src/agent/progress.ts`): a turn makes progress when it leaves a signature the run has not had, the signature being the tree, the record, every check's and the verifier's result, and before the first change what the command printed. One count of turns in a row without it, told at four and ended at six.
+- One limit means the stalls that used to end sooner (a repeated command at four, a tree cycle at three, a resent block at two, replies in no form at four) end at six. Nothing that was caught goes uncaught; each has a test that names it in the stop reason.
+- A stall made only of replies in no form still stops as `unusable-replies`, so escalation and the report keep that distinction. Mixed with other turns it is `no-progress`.
+- An exact repeat of the last command is still answered once with a sampled reply, and still gets the open findings in its note. Those are answers to a repeat, not counts.
+- Kept apart: three changes in a row that leave the verifier's findings exactly as they were (`loop-verify.ts`). Each of those turns changes the tree to a state it has not had, so by the signature it is progress; what stalls is the verifier's reading, which only the verify step sees.

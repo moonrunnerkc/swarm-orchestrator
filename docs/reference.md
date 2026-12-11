@@ -194,7 +194,7 @@ verifying the delivered tree.
 | `complete` | The verifier found the tree complete. |
 | `incomplete` | Only independent evidence is missing, which no edit can supply. |
 | `blocked` | The verifier, or the check stage, could not proceed. |
-| `no-progress` | Turns in a row changed neither the tree nor any check's result, or repeated a command or a reply. |
+| `no-progress` | Six turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result. The reason names what the last of them was. |
 | `unusable-replies` | Four replies in a row followed no reply form. |
 | `step-budget`, `token-budget`, `time-budget` | A limit was reached. Time is held back for final verification. |
 | `model-error` | The model server failed after retries. |

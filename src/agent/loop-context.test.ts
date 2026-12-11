@@ -182,14 +182,17 @@ describe("the prompt over a long run", () => {
 });
 
 describe("an unchanged command and output", () => {
-  it("stops the cycle as no progress on its fourth turn running, after saying so on the second", async () => {
+  it("stops the cycle as no progress, after saying so on the second and again at the nudge", async () => {
     const model = scripted([bash("git status")], { counts: "unreported" });
     const ran = await runLoop({ ...(await loopOptions(model, 65_536)), maxSteps: 10 });
     expect(ran).toMatchObject({
       stop: "no-progress",
-      reason: "the same command printed the same result 4 turns running",
-      steps: 4,
+      reason:
+        "6 turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result; the last was a command that printed what the run had already seen",
+      // The first run of it showed something new.
+      steps: 7,
     });
+    expect(model.seen[5]?.at(-1)?.content).toContain("Your last 4 turns showed nothing new");
     expect(model.seen[1]?.at(-1)?.content).not.toContain("command you ran last turn");
     expect(model.seen[2]?.at(-1)?.content).toContain("This is the command you ran last turn");
   });

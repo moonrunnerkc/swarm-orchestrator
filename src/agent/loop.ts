@@ -15,36 +15,27 @@ import {
 import { callModel, cutNote } from "./loop-model.ts";
 import type { LoopOptions, LoopResult, StopReason, Usage } from "./loop-types.ts";
 import { createVerifyStep } from "./loop-verify.ts";
+import { nudgeAt, progress, type Stall, signatureOf, stopAt } from "./progress.ts";
 import { stepsLeftNotice, systemPrompt, timeLeftNotice } from "./prompt.ts";
 import { runRequirementsStep } from "./requirements-step.ts";
-import { rereadNote, rereadReason, rereadStop, rereads } from "./rereads.ts";
-import { treeCycles } from "./tree-cycles.ts";
 import { noUsage } from "./usage.ts";
 
 export type { LoopOptions, LoopResult, StopReason, Verification } from "./loop-types.ts";
 
 /** The smallest reply worth asking for: one command and its fence. */
 const minimumReplyTokens = 256;
-/** Turns in a row with the same command and output before it is no progress; the last two replies are sampled. */
-const repeatLimit = 4;
-/** Replies in a row that follow no reply form before the model is called unusable here. */
-const unusableAfter = 4;
-/**
- * Turns in a row, after the first change, that change neither the tree nor any check's result
- * before the model is told, and before the run ends. An edit that did not apply is an attempt to
- * change the tree, answered with why, and is not counted unless it repeats: three of them in a
- * row ended runs at their sixth and ninth turn of sixty (pubprep and ironroot, 2026-11-25).
- */
-const quietNudge = 4;
-const quietStop = 6;
+/** What a reply in no form is called, here and in the stop it earns. */
+const formless = "a reply that followed no reply form";
 const testCommand = /\b(vitest|jest|mocha|pytest|node\s+--test|npm\s+(run\s+)?test)\b/;
 
 /**
  * One model turn at a time: a command, an edit, a requirement record, or completion. After every
  * turn that changed the tree the harness runs each requirement's independent checks and, once
  * they pass, the declared tests; when everything passes it verifies, whatever the model has
- * said. A completion over failing checks is answered with them. Progress is a change in the tree
- * or in a check's result. Whatever stops the loop, finalization judges the tree it leaves.
+ * said. A completion over failing checks is answered with them. Progress is a turn that leaves a
+ * signature the run has not had (progress.ts): a change in the tree, the record or a check's
+ * result, or before the first change a command that showed something new. Whatever stops the
+ * loop, finalization judges the tree it leaves.
  */
 export async function runLoop(options: LoopOptions): Promise<LoopResult> {
   const conversation = createConversation({
@@ -66,17 +57,16 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
   let noticed = false;
   let turnStarted: number | null = null;
   let longestTurnMs = 0;
-  let previous = { command: "", comparable: "", repeats: 0 };
-  const cycles = treeCycles(3);
-  const reread = rereads();
-  let malformed = 0;
-  let undone = false;
-  let proposedLast = false;
+  let previous = { command: "", comparable: "" };
+  const tracker = progress();
+  // What the turn just taken attempted; null news for a reply that attempted nothing.
+  let taken: { readonly news: string | null; readonly what: string } | null = null;
+  let stall: Stall = { turns: 0, only: null, last: "" };
+  let repeated = false;
+  let malformedWhy = "";
   let measured: Measured | null = null;
   let measuredDiff: string | null = options.settled ?? null;
   let checksText: string | null = null;
-  let lastKey: string | null = null;
-  let quiet = 0;
   let changedOnce = false;
   let modelTests = 0;
   const turnsBy = new Map<string, number>();
@@ -112,8 +102,6 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
     }
     options.signal?.throwIfAborted();
     const diff = await options.diff();
-    const cycle = cycles(diff, null);
-    if (cycle.stop !== null) return result("no-progress", cycle.stop);
     changedOnce ||= diff.trim().length > 0;
     if (options.checks && changedOnce && diff !== measuredDiff) {
       const before = measured;
@@ -131,25 +119,28 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
         checksText = `${checksText}\n${outcome.answer}`;
       }
     }
-    // A turn that changed neither the tree nor any check's or the verifier's result made no progress.
-    // A reply refused for its form, or an action the harness undid, is not counted: the model has
-    // yet to read why (t6, 2026-11-06; c4dc276c4, 2026-11-07). Replies refused in a row end the
-    // run on their own count.
-    const key = `${diff}\u0000${measured?.key ?? ""}\u0000${findings ?? ""}`;
-    quiet = changedOnce && key === lastKey ? quiet + (malformed > 0 || undone ? 0 : 1) : 0;
-    undone = false;
-    lastKey = key;
+    const state = signatureOf(diff, measured?.key ?? "", findings ?? "", JSON.stringify(record));
+    if (taken !== null)
+      stall = tracker.turn(taken.news && signatureOf(state, taken.news), taken.what);
+    // The state itself is now one the run has had, whatever the turn that reached it showed.
+    tracker.seed(signatureOf(state, "-"));
     const focus = focusOf(measured);
-    if (quiet >= quietStop) {
+    if (stall.turns >= stopAt) {
+      if (stall.only === formless) {
+        return result(
+          "unusable-replies",
+          `${stall.turns} replies in a row followed no reply form: ${malformedWhy}`,
+        );
+      }
       const stuck = measured?.checks.find((one) => one.requirement === focus);
       return result(
         "no-progress",
-        `${quietStop} turns changed neither the tree nor any check's result${focus === null ? "" : `; ${focus} still fails${stuck === undefined ? "" : `: ${failureLine(stuck.detail)}`}`}`,
+        `${stall.turns} turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result; the last was ${stall.last}${focus === null ? "" : `; ${focus} still fails${stuck === undefined ? "" : `: ${failureLine(stuck.detail)}`}`}`,
       );
     }
     const stalled =
-      quiet === quietNudge
-        ? `Your last ${quietNudge} turns changed neither the tree nor any check's result. ${stillFailing(measured, focus)} ${quietStop - quietNudge} more turns without a change end the run.`
+      stall.turns === nudgeAt
+        ? `Your last ${nudgeAt} turns showed nothing new and changed neither the tree, the requirements nor any check's result. ${stillFailing(measured, focus)} ${stopAt - nudgeAt} more such turns end the run.`
         : null;
     // Said once, for whichever budget runs short first.
     const budget = noticed
@@ -157,15 +148,15 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
       : (stepsLeftNotice(options.maxSteps - steps, options.maxSteps) ??
         timeLeftNotice(time.leftMs, time.wallMs));
     if (budget !== null) noticed = true;
-    const notice = [cycle.notice, stalled, budget].filter((one) => one !== null).join("\n") || null;
+    const notice = [stalled, budget].filter((one) => one !== null).join("\n") || null;
     const now = diffSections(diff);
     conversation.edited(movedFiles(sections, now));
     sections = now;
-    const state = { status: await options.status(), diff, findings, checks: checksText, notice };
+    const shown = { status: await options.status(), diff, findings, checks: checksText, notice };
     // Old exploration is compacted only when the prompt measurably presses on the context.
     const relieved = conversation.relieve({
       record,
-      state,
+      state: shown,
       calibration,
       contextTokens: options.contextTokens,
       unresolved: unresolvedOf(record, findings),
@@ -176,7 +167,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
         `compacted earlier turns (${relieved.before} of ${options.contextTokens} context tokens, ${relieved.after} after)`,
       );
     }
-    const messages = conversation.messages(record, state);
+    const messages = conversation.messages(record, shown);
     // No turn starts that the allowance cannot pay for: its prompt, and a useful reply.
     const prompt = estimateTokens(messages.map((message) => message.content).join(""));
     const room = options.maxTokens - spent - prompt;
@@ -190,7 +181,8 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
       model: options.model,
       messages,
       maxTokens: Math.min(options.turnTokens, room),
-      sampled: previous.repeats >= 2,
+      // At temperature 0 an exact repeat is only ever answered the same.
+      sampled: repeated,
       prompt,
       step: steps + 1,
       usage,
@@ -203,20 +195,14 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
     const charged = focus ?? "R1";
     turnsBy.set(charged, (turnsBy.get(charged) ?? 0) + 1);
     const { reply, read } = turn;
+    repeated = false;
     if (reply.inputTokens !== null && prompt > 0) calibration = reply.inputTokens / prompt;
     const parsed = read.parsed;
-    const afterProposal = proposedLast;
-    proposedLast = false;
-    malformed = parsed.kind === "malformed" ? malformed + 1 : 0;
     const note = (brief: string, text: string, fact: string) =>
       conversation.add(noteExchange({ step: steps, reply: read.text, brief, result: text, fact }));
     if (parsed.kind === "malformed") {
-      if (malformed >= unusableAfter) {
-        return result(
-          "unusable-replies",
-          `${malformed} replies in a row followed no reply form: ${parsed.reason}`,
-        );
-      }
+      taken = { news: null, what: formless };
+      malformedWhy = parsed.reason;
       const cut = cutNote(reply, options.turnTokens);
       note(
         "(a reply that followed no reply form)",
@@ -240,20 +226,24 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
         previous,
         withheld: options.checks?.withheld ?? [],
       });
-      previous = { command: ran.fact.command, comparable: ran.comparable, repeats: ran.repeats };
-      // A new edit that did not apply is recovery under way, not a turn spent on nothing.
-      undone = ran.undone || (parsed.kind === "edit" && ran.repeats === 1);
-      if (ran.repeats >= repeatLimit) {
-        return result(
-          "no-progress",
-          `the same command printed the same result ${ran.repeats} turns running`,
-        );
-      }
-      const command = parsed.kind === "edit" ? null : ran.fact.command;
-      const again = changedOnce ? 0 : reread(command, ran.comparable);
-      if (again >= rereadStop) return result("no-progress", rereadReason(again));
-      const shown = rereadNote(circlingNote(ran.note, ran.repeats, findings), again);
-      conversation.add(commandExchange({ ...ran, reply: read.text, result: shown }));
+      previous = { command: ran.fact.command, comparable: ran.comparable };
+      // What a command printed is news until the first change; after it only a change is. An
+      // action that changed nothing (an edit that did not apply, a write the harness undid) is
+      // an attempt answered with why, and news once.
+      const failed = ran.undone || (parsed.kind === "edit" && ran.fact.decision !== "allowed");
+      taken = {
+        news:
+          failed || !changedOnce
+            ? `${ran.fact.command}\u0000${ran.comparable}\u0000${failed}`
+            : "-",
+        what:
+          parsed.kind === "edit"
+            ? "an edit that left the tree in a state it had already been in"
+            : "a command that printed what the run had already seen",
+      };
+      repeated = ran.same;
+      const answer = circlingNote(ran.note, ran.same, findings);
+      conversation.add(commandExchange({ ...ran, reply: read.text, result: answer }));
       continue;
     }
     let proposal = "";
@@ -268,20 +258,14 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
       record = proposed.record;
       options.log(`requirements ${proposed.ids}`);
       proposal = `a requirements block, recorded as ${proposed.ids} [evidence ${proposed.evidence}]`;
+      taken = { news: "-", what: "a requirements block that left the record as it was" };
       if (!parsed.complete) {
-        // The same record twice running with no marker: the model is not going to send it.
-        if (afterProposal && proposed.unchanged) {
-          return result(
-            "no-progress",
-            "the same requirements block arrived twice running without the completion marker, and the record did not change",
-          );
-        }
-        proposedLast = true;
         note(`(${proposal}; the record as it stands is at the top)`, proposed.note, proposal);
         continue;
       }
     }
     const marked = `${proposal.length > 0 ? `${proposal}, then ` : ""}the task marked complete`;
+    taken = { news: "-", what: "the task marked complete with nothing changed since it last was" };
     // Completion is the checks' to grant: a claim over failing checks is answered with them.
     if (measured !== null && !measured.ready && !measured.unchecked && diff === measuredDiff) {
       note(

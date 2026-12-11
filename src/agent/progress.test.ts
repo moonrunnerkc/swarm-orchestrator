@@ -6,9 +6,9 @@ import { openEvidenceSession } from "../evidence/session.ts";
 import type { Chokepoint } from "../tools/chokepoint.ts";
 import { applyReplacements } from "../tools/file-edit.ts";
 import { runLoop } from "./loop.ts";
+import { progress, stopAt } from "./progress.ts";
 import { initialRecord } from "./requirement-record.ts";
 import { bash, noChecks, scripted } from "./test-doubles.ts";
-import { treeCycles } from "./tree-cycles.ts";
 
 const one = 'import { runVitest, type VitestRunOptions } from "./vitest-run.js";';
 const two =
@@ -16,7 +16,7 @@ const two =
 const edit = (from: string, to: string) =>
   `\`\`\`edit src/adapters/vitest-run.test.ts\n<<<<<<< SEARCH\n${from}\n=======\n${to}\n>>>>>>> REPLACE\n\`\`\``;
 
-/** claimcheck, session 20261103T222355-8f8758, steps 38 to 41 and on: one import split and joined. */
+/** One import split into two lines and joined again, as a recorded run did for twenty turns. */
 const split = edit(one, two);
 const joined = edit(two, one);
 
@@ -52,7 +52,7 @@ function oneFile(): { readonly chokepoint: Chokepoint; readonly diff: () => Prom
 }
 
 async function loopOver(model: ReturnType<typeof scripted>, tree: ReturnType<typeof oneFile>) {
-  const root = await mkdtemp(join(tmpdir(), "tree-cycles-"));
+  const root = await mkdtemp(join(tmpdir(), "progress-"));
   const task = "runVitest should report a suite that fails to load as failedToRun; add a test.";
   return runLoop({
     task,
@@ -81,38 +81,65 @@ async function loopOver(model: ReturnType<typeof scripted>, tree: ReturnType<typ
   });
 }
 
+const stalled = (what: string) =>
+  `${stopAt} turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result; the last was ${what}`;
+
 describe("a working tree that keeps going back to where it was", () => {
   it("stops the recorded split-and-join cycle as no progress instead of running to the budget", async () => {
     const model = scripted(Array.from({ length: 60 }, (_, at) => (at % 2 === 0 ? split : joined)));
     const ran = await loopOver(model, oneFile());
     expect(ran).toMatchObject({
       stop: "no-progress",
-      reason: "the working tree went back to a state it had already been in, 3 changes running",
+      reason: stalled("an edit that left the tree in a state it had already been in"),
+      // The first split is a state the run had not had; every turn after it is a return.
+      steps: 1 + stopAt,
     });
-    expect(ran.steps).toBeLessThan(6);
-    const warned = model.seen.at(-1)?.at(-1)?.content ?? "";
-    expect(warned).toContain("put the working tree back the way it already was");
+    expect(model.seen[5]?.at(-1)?.content).toContain("Your last 4 turns showed nothing new");
   });
 
   it("lets a change be undone once and a new one made", async () => {
     const model = scripted([split, joined, edit(one, `${one}\n// a new line`), bash("ls")]);
     const ran = await loopOver(model, oneFile());
-    expect(ran.steps).toBeGreaterThan(4);
-    expect(ran.reason).not.toContain("working tree went back");
+    expect(ran.steps).toBe(3 + stopAt);
+    expect(ran.reason).toBe(stalled("a command that printed what the run had already seen"));
   });
 });
 
-describe("counting returns", () => {
-  it("counts only changes, and resets on a state not seen before", () => {
-    const read = treeCycles(3);
-    expect(
-      ["a", "b", "b", "a", "c", "a", "c", "a"].map((diff) => read(diff, null).returns),
-    ).toEqual([0, 0, 0, 1, 0, 1, 2, 3]);
+describe("replies in no form", () => {
+  it("end the run as unusable once they are all the stall holds", async () => {
+    const ran = await loopOver(scripted(["I will look at the file next."]), oneFile());
+    expect(ran).toMatchObject({ stop: "unusable-replies", steps: stopAt });
+    expect(ran.reason).toMatch(/^6 replies in a row followed no reply form: /);
   });
 
-  it("joins its warning with another notice", () => {
-    const read = treeCycles(3);
-    for (const diff of ["a", "b", "a"]) read(diff, null);
-    expect(read("b", "10 turns remain").notice).toMatch(/already was[\s\S]*\n\n10 turns remain$/);
+  it("count toward no progress among other turns that got nowhere", async () => {
+    const model = scripted([bash("ls"), "Next I will edit.", bash("ls"), "Next I will edit."]);
+    const ran = await loopOver(model, oneFile());
+    expect(ran).toMatchObject({ stop: "no-progress", steps: stopAt });
+  });
+});
+
+describe("the one count", () => {
+  const turns = (signatures: readonly (string | null)[]) => {
+    const tracker = progress();
+    tracker.seed("base");
+    return signatures.map((signature) => tracker.turn(signature, "a turn").turns);
+  };
+
+  it("counts a signature the run has had, the base included, and starts again on a new one", () => {
+    expect(turns(["a", "b", "b", "a", "c", "a", "c", "base"])).toEqual([0, 0, 1, 2, 0, 1, 2, 3]);
+  });
+
+  it("counts a reply that attempted nothing, whatever state it left", () => {
+    expect(turns([null, null, "a", null])).toEqual([1, 2, 0, 1]);
+  });
+
+  it("names what the stall was made of only where every turn of it was one thing", () => {
+    const tracker = progress();
+    tracker.seed("base");
+    expect(tracker.turn("base", "a reread").only).toBe("a reread");
+    expect(tracker.turn(null, "a reply in no form")).toMatchObject({ turns: 2, only: null });
+    tracker.turn("new", "a change");
+    expect(tracker.turn(null, "a reply in no form").only).toBe("a reply in no form");
   });
 });

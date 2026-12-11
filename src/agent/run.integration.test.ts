@@ -141,6 +141,20 @@ describe("swarm run", () => {
     expect(nudge).toContain("R1 unverified");
   });
 
+  it("ends a run that keeps marking an unchanged tree complete, verifying it once", async () => {
+    const unmapped = recordAndComplete([
+      { id: "R1", text: "x", kind: "fix", evidence: { tests: [{ name: "no such test" }] } },
+    ]);
+    const model = scripted([fix, unmapped, completionMarker], { author: [noAuthoredCheck] });
+    const ran = await (await fixture()).run(model, { maxSteps: 20 });
+    expect(ran.stop).toBe("no-progress");
+    expect(ran.report.reason).toContain(
+      "the last was the task marked complete with nothing changed since it last was",
+    );
+    expect(ran.report.resources.verifications).toBe(1);
+    expect(ran.report.resources.steps).toBe(8);
+  });
+
   it("stops a blocked run with the verifier's reason, not just its state", async () => {
     // With a behavior change authorized, a run with no check of its own still reaches the
     // verifier, which is what blocks it here.

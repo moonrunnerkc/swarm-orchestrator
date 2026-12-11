@@ -27,14 +27,14 @@ describe("the harness runs the checks, not the model", () => {
     const ran = await (await fixture()).run(model, { maxSteps: 20 });
     expect(ran.stop).toBe("no-progress");
     expect(ran.report.reason).toMatch(
-      /^6 turns changed neither the tree nor any check's result; R1 still fails: its authored test fails:/,
+      /^6 turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result; the last was a command that printed what the run had already seen; R1 still fails: its authored test fails:/,
     );
     expect(ran.report.resources.steps).toBe(7);
     // The fourth quiet turn is told so once, with how many are left.
     expect(model.seen[5]?.at(-1)?.content).toContain(
-      "Your last 4 turns changed neither the tree nor any check's result.",
+      "Your last 4 turns showed nothing new and changed neither the tree",
     );
-    expect(model.seen[5]?.at(-1)?.content).toContain("2 more turns without a change end the run.");
+    expect(model.seen[5]?.at(-1)?.content).toContain("2 more such turns end the run.");
     expect(model.seen[6]?.at(-1)?.content).not.toContain("Your last 4 turns");
     // In the check's own words, not a guess at what to change (claimcheck, rc.7 sealed-set run).
     expect(model.seen[5]?.at(-1)?.content).toContain("R1 still fails: its authored test fails:");
@@ -78,7 +78,11 @@ describe("the harness runs the checks, not the model", () => {
       "```edit half.mjs\n<<<<<<< SEARCH\nnot in the file\n=======\nx\n>>>>>>> REPLACE\n```";
     const ran = await (await fixture()).run(scripted([wrong, missed]), { maxSteps: 20 });
     expect(ran.stop).toBe("no-progress");
-    expect(ran.report.reason).toContain("the same command printed the same result 4 turns running");
+    expect(ran.report.reason).toContain(
+      "the last was an edit that left the tree in a state it had already been in",
+    );
+    // The wrong change and the first refusal each told the model something; six repeats did not.
+    expect(ran.report.resources.steps).toBe(8);
   });
 
   it("names a failing line, not a passing case whose title carries the words", () => {
@@ -107,7 +111,7 @@ describe("the harness runs the checks, not the model", () => {
     const ran = await (await fixture()).run(model, { maxSteps: 20 });
     expect(ran.stop).toBe("no-progress");
     expect(ran.report.reason).toBe(
-      "6 turns changed neither the tree nor any check's result; R1 has no independent check here (see the report's independent checks), so nothing measured it",
+      "6 turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result; the last was a command that printed what the run had already seen; R1 has no independent check here (see the report's independent checks), so nothing measured it",
     );
   });
 
@@ -158,10 +162,10 @@ describe("rereading before the first change", () => {
     expect(ran.stop).toBe("no-progress");
     expect(ran.report.resources.steps).toBe(9);
     expect(ran.report.reason).toMatch(
-      /^6 turns running re-ran a command whose output an earlier turn had already printed, before any change; R1's independent check fails at the base, and the tree was never changed$/,
+      /^6 turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result; the last was a command that printed what the run had already seen; R1's independent check fails at the base, and the tree was never changed$/,
     );
     expect(model.seen[7]?.at(-1)?.content).toContain(
-      "Your last 4 commands each printed what an earlier turn of this run had already printed.",
+      "Your last 4 turns showed nothing new and changed neither the tree",
     );
   });
 

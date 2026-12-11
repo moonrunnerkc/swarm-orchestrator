@@ -55,7 +55,7 @@ describe("session 20261102T210229-519ea0: one passing vitest file, run 36 times"
     expect(new Set(runs.map((run) => run.output)).size).toBe(36);
   });
 
-  it("stops as no progress at the third result identical to the first", async () => {
+  it("stops as no progress once six runs in a row printed the first one's result", async () => {
     let at = 0;
     const replay: Chokepoint = {
       ...noEdits,
@@ -70,8 +70,9 @@ describe("session 20261102T210229-519ea0: one passing vitest file, run 36 times"
     const ran = await runLoop(await replayOptions(model, replay, "Rerun the walker's tests."));
     expect(ran).toMatchObject({
       stop: "no-progress",
-      reason: "the same command printed the same result 4 turns running",
-      steps: 4,
+      reason:
+        "6 turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result; the last was a command that printed what the run had already seen",
+      steps: 7,
     });
     expect(model.seen[2]?.at(-1)?.content).toContain("This is the command you ran last turn");
   });
@@ -95,7 +96,7 @@ describe("session 20261102T211404-06df43: one requirements block, resent without
     expect(blocks.slice(2)).toHaveLength(29);
   });
 
-  it("stops as no progress on the second identical block in a row, keeping the record", async () => {
+  it("stops as no progress on blocks that leave the record as it was, keeping the record", async () => {
     const model = scripted(
       replies.map((one) => one.reply),
       { counts: "unreported" },
@@ -104,8 +105,9 @@ describe("session 20261102T211404-06df43: one requirements block, resent without
     expect(ran).toMatchObject({
       stop: "no-progress",
       reason:
-        "the same requirements block arrived twice running without the completion marker, and the record did not change",
-      steps: 4,
+        "6 turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result; the last was a requirements block that left the record as it was",
+      // The first block and the command after it each moved the run; six blocks after did not.
+      steps: 8,
       verifications: 0,
     });
     expect(ran.record.requirements.map((one) => one.evidence.tests)).toEqual([

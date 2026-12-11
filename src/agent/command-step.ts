@@ -12,14 +12,14 @@ export interface CommandStep {
   /** What the model reads next turn. */
   readonly note: string;
   readonly fact: CommandFact;
-  /** How many turns in a row ran this command and got this result. */
-  readonly repeats: number;
   /** The output as the no-progress rule compares it, with clocks and durations taken out. */
   readonly comparable: string;
   /** For an edit, what an old turn shows in place of a long block; null for a command. */
   readonly brief: string | null;
   /** Whether the harness put back a withheld path the action wrote. */
   readonly undone: boolean;
+  /** The turn before ran this command and got this result. */
+  readonly same: boolean;
 }
 
 /** Files one command can name in a digest line; the rest are left out. */
@@ -59,7 +59,6 @@ export async function runCommandStep(input: {
   readonly previous: {
     readonly command: string;
     readonly comparable: string;
-    readonly repeats: number;
   };
   /** The authored checks' paths: in the tree only while the harness runs them. */
   readonly withheld?: readonly string[];
@@ -89,7 +88,6 @@ export async function runCommandStep(input: {
   // without clocks, durations and temporary paths.
   const comparable = comparableOutput(outcome.output);
   const same = command === input.previous.command && comparable === input.previous.comparable;
-  const repeats = same ? input.previous.repeats + 1 : 1;
   // At temperature 0 a repeated command and its unchanged output can repeat forever.
   const again = same
     ? `This is the ${isEdit ? "edit you sent" : "command you ran"} last turn, and its result is unchanged (times and durations aside).\n`
@@ -128,7 +126,6 @@ export async function runCommandStep(input: {
           : await filesNamed(input.action.command, input.outputs.root),
       why: ok || lastLine.length === 0 ? null : lastLine,
     },
-    repeats,
     comparable,
     brief:
       "edit" in input.action
@@ -136,5 +133,6 @@ export async function runCommandStep(input: {
         : null,
     output: outcome.output,
     undone: reclaimed.length > 0,
+    same,
   };
 }

@@ -13,6 +13,13 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   unreadable, and a path outside the workspace was denied, each at the cost of a model turn,
   inside a boundary that already held. Now a container run refuses only a credential file a
   command names, publishing, and `git stash`. `--approve` applies to `--host` runs.
+- **One rule decides that a run is going nowhere.** Seven separate rules, each with its own
+  count and limit, are one: a turn makes progress when it leaves the tree, the requirements, a
+  check's result, or (before the first change) what a command printed in a state the run has
+  not had. Four turns in a row without it are said to the model and six end the run as
+  `no-progress`, with what the last of them was. A repeated command, a tree flipped back, a
+  requirements block resent and replies in no form used to end a run after two to four turns;
+  they end it at six. Six replies in no form and nothing else still stop as `unusable-replies`.
 - With `--host`, sed and awk programs are no longer parsed. A sed script that only prints,
   deletes or substitutes opens nothing; any other script, and every awk program, has each piece
   offered to the path policy, so text inside one that looks like an absolute path is refused
