@@ -124,8 +124,8 @@ describe("the check author", () => {
   });
 
   it("keeps an upgrade's behavior test beside its version constraints", async () => {
-    // claimcheck's upgrade (rc.7): the versions moved, the code the wording asked to change with
-    // them did not, and only the constraints were checked.
+    // An upgrade can move the versions and leave the code the wording asks to change with them
+    // as it was; checking the constraints alone misses that.
     const { repo, evidence, chokepoint } = await base();
     const upgrade = requirementSchema.parse({
       ...requirement,
@@ -211,11 +211,11 @@ describe("a refactor claim about a file the base lacks", () => {
   });
 });
 
-// pubprep (2026-11-05, sealed-set run): the check called beforeEach without importing it, so it
-// failed at the base and on every tree after, and no change could satisfy R1.
+// A check that calls beforeEach without importing it fails at the base and on every tree after,
+// so no change can satisfy R1.
 describe("a check that uses a name it never defines or imports", () => {
-  // Vitest's own colours, as the 17.0.0-rc.5 run recorded them: the rc.5 validation read the raw
-  // text, missed the name between the escapes, and accepted the check again.
+  // Vitest colours its output: read raw, the name sits between the escapes and is missed, and
+  // the check is accepted.
   it("is read through vitest's colours, as the run recorded them", () => {
     const recorded =
       "-main.swarm-r1.test.ts ]\u001b[22m\n\u001b[31m\u001b[1mReferenceError\u001b[22m: beforeEach is not defined\u001b[39m\n";
@@ -252,5 +252,5 @@ describe("a check that uses a name it never defines or imports", () => {
   });
 });
 
-// pubprep (2026-11-05 trial): toThrow given a predicate, which vitest does not take, raised a
-// TypeError in the assertion itself, at the base and on the reference patch alike.
+// toThrow given a predicate, which vitest does not take, raises a TypeError in the assertion
+// itself, at the base and on the reference patch alike.

@@ -56,8 +56,8 @@ async function drafting(replies: readonly string[], atBase: (file: SecurityFile)
 }
 
 describe("a drafted security binding", () => {
-  // The notes example, live on 2026-11-26: the draft bound ownership to GET /notes, the list
-  // every account may read, and the requirement failed on the base and on every change after.
+  // A draft that binds ownership to GET /notes, the list every account may read, makes the
+  // requirement fail on the base and on every change after.
   it("is sent back where its request is not the one the task names", async () => {
     const list = {
       ...good,
@@ -73,8 +73,8 @@ describe("a drafted security binding", () => {
     expect(drafted.attempts).toHaveLength(1);
   });
 
-  // The same live draft answered the owner 200 with the note's text, for a delete the task says
-  // is answered 204: no correct change could have passed it. Every such fault is named at once.
+  // A draft can expect 200 with the note's text for a delete the task says is answered 204: no
+  // correct change could pass it. Every such fault is named at once.
   it("is sent back with every fault that needs no request, in one reply", async () => {
     const wrong = {
       ...good,

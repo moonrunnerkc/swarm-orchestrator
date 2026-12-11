@@ -14,7 +14,7 @@ const lines = (text: string) => text.split("\n").filter((line) => line.length > 
  * The withheld checks' paths an action wrote or deleted, each put back as the starting tree had
  * it, with what the action wrote copied into `directory`. The harness lays a check at its path
  * only while it runs it, so a file the model leaves there is run by nothing and is delivered
- * against the user's own (fix-tracemantle-c4dc276c4, 2026-11-07).
+ * against the user's own.
  */
 export async function reclaimWithheld(
   root: string,
@@ -64,9 +64,8 @@ function ownPath(path: string): string {
 }
 
 /**
- * What the model reads after the harness put a withheld path back. fix-tracemantle-c4dc276c4
- * (Arm B, rc.7, 2026-11-07) moved what it wrote back to the same path four times when told only
- * to use "a test path of your own"; this names one.
+ * What the model reads after the harness put a withheld path back. Told only to use "a test
+ * path of your own", a model moves what it wrote back to the same path; this names one.
  */
 export function reclaimNote(one: Reclaimed): string {
   const where = `another path, such as ${ownPath(one.path)}; anything written at ${one.path} is put back`;

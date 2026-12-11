@@ -44,8 +44,8 @@ describe("an author's reply", () => {
   });
 });
 
-// tracemantle f69ad0c58 (replayed 2026-11-05): the author's check built ParsedSkill without its
-// frontmatter, so is_template raised AttributeError at the base, and would on every correct fix.
+// A check that builds ParsedSkill without its frontmatter makes is_template raise AttributeError
+// at the base, and on every correct fix.
 describe("a fix's check that raises before it asserts", () => {
   const pytest = [
     "    def is_template(skill: ParsedSkill) -> bool:",
@@ -90,7 +90,7 @@ describe("a feature's check failing at the base on an error about nothing the ta
 });
 
 describe("a string matcher given to toThrow", () => {
-  // pubprep (2026-11-05 trial 8): it compared the error object, so it failed the reference too.
+  // It compares the error object, so it fails the reference patch too.
   it("is named, since it never matches a thrown error", () => {
     const case_ =
       'expect(() => parseArgs(["--reviewers"])).toThrow(\n  expect.stringMatching(/docs/)\n);';
@@ -109,7 +109,7 @@ describe("a string matcher given to toThrow", () => {
 });
 
 describe("a vi.mock inside a block", () => {
-  // claimcheck's upgrade (2026-11-05, rc.13): vitest 5 refused the file the base's vitest 4 ran.
+  // vitest 5 refuses a file the base's vitest 4 runs.
   it("is named, since vitest hoists it and its newer versions refuse it", () => {
     const nested = 'describe("x", () => {\n  vi.mock("../src/a.js");\n});\n';
     expect(misusedMatcher(nested)).toMatch(/^it calls vi.mock inside a block/);

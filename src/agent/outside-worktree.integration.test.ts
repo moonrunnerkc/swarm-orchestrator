@@ -11,10 +11,10 @@ const exists = (path: string) =>
   );
 
 /**
- * A run in auto approval may change its own worktree and nothing else. On dependency-detector
- * (session 20261101T084321-1087ff) one pushed a branch to the repository it was cloned from and
- * cloned that repository to /tmp. The managed worktree shares the user's repository, so a ref,
- * a tag or a config value written there lands in the user's own .git.
+ * A run in auto approval may change its own worktree and nothing else: it may not push a branch
+ * to the repository it was cloned from, nor clone that repository to /tmp. The managed worktree
+ * shares the user's repository, so a ref, a tag or a config value written there lands in the
+ * user's own .git.
  */
 describe("a run in auto approval, against everything outside its worktree", () => {
   it("leaves the user's repository, its remote and the files beside it as they were", async () => {

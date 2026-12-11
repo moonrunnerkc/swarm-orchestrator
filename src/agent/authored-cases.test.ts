@@ -11,8 +11,8 @@ import {
   removeLaid,
 } from "./authored-cases.ts";
 
-// pubprep (2026-11-05, rc.7 sealed-set run): seven of nine cases failed at the base as a feature's
-// should ("Unknown flag: --reviewers"); two passed a predicate to toThrow and failed on every tree.
+// Vitest output at the base: seven of nine cases fail as a feature's should ("Unknown flag:
+// --reviewers"); two pass a predicate to toThrow and fail on every tree.
 const vitest = [
   " FAIL  test/cli-main.swarm-r1.test.ts > Reviewers Option > parseArgs > parses a single reviewer",
   "Error: Unknown flag: --reviewers. Run pubprep --help for usage.",
@@ -50,8 +50,8 @@ describe("a check run one case at a time", () => {
     expect(onlyCase("npx mocha test/a.js", "x")).toBeNull();
   });
 
-  // node reads options only before the first file: written after it, the filter reached nobody
-  // and every run meant for one case was the whole file (found on node 24.15, 2026-11-26).
+  // node reads options only before the first file: written after it, the filter reaches nobody
+  // and every run meant for one case is the whole file.
   it("puts node's name filter before the file, where node reads it", () => {
     expect(onlyCase("node --test test/a.test.ts", "control: sums")).toBe(
       "node --test --test-name-pattern='control: sums$' test/a.test.ts",
@@ -97,7 +97,7 @@ describe("a check laid into the tree", () => {
 });
 
 describe("a name the code refused at the base", () => {
-  // tracemantle c4dc276c4 (2026-11-05, rc.19): cases wrote config keys of their own invention.
+  // Cases can write config keys of their own invention, which the code refuses at the base.
   const task =
     "Harden skillcheck.toml handling: a wrong-typed value must name the value it got, as in \"Config key 'max-lines' must be an integer (got 'nope')\". The CLI takes `--strict`.";
 
@@ -107,8 +107,8 @@ describe("a name the code refused at the base", () => {
     );
   });
 
-  // pubprep's recorded check (the release smoke): three sound cases failed at the base on the
-  // message the feature replaces, and were read as refused names and left out for six releases.
+  // Sound cases fail at the base on the message the feature replaces; an assertion's quoting of
+  // that message is not a refused name, or those cases are left out.
   it("is not read from an assertion's own quoting of the message it expected", () => {
     const error =
       "AssertionError: expected 'Unknown flag: --reviewers. Run pubprep --help' to contain 'tech-debt'";
@@ -143,7 +143,7 @@ describe("pytest's failing cases", () => {
 });
 
 describe("node:test output", () => {
-  // As recorded at the base of a live run on 2026-11-26, where a failing control went unread.
+  // Output at a base where a control case fails, which must not go unread.
   const output = [
     "✖ returns invoice JSON for the owner (0.555423ms)",
     "✖ control: authenticated user can access their own data (0.075294ms)",

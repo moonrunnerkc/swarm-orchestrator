@@ -10,9 +10,9 @@ import { initialRecord } from "./requirement-record.ts";
 import { bash, noEdits, scripted } from "./test-doubles.ts";
 
 /**
- * Two cycles from the post-publish dossier runs, replayed from their ledgers: 36 passing runs of
- * one vitest file, each printing its own clock, and 29 copies of one requirements block sent
- * without the completion marker. Each ran to the 60-step budget.
+ * Two recorded cycles, replayed from their ledgers: 36 passing runs of one vitest file, each
+ * printing its own clock, and 29 copies of one requirements block sent without the completion
+ * marker. Each ran to the 60-step budget.
  */
 async function replayOptions(
   model: LoopOptions["model"],
@@ -47,7 +47,7 @@ async function replayOptions(
   };
 }
 
-describe("session 20261102T210229-519ea0: one passing vitest file, run 36 times", () => {
+describe("one passing vitest file, run 36 times", () => {
   const { command, runs } = recorded.vitest;
 
   it("printed 36 different outputs for one unchanged result", () => {
@@ -78,7 +78,7 @@ describe("session 20261102T210229-519ea0: one passing vitest file, run 36 times"
   });
 });
 
-describe("session 20261102T211404-06df43: one requirements block, resent without the marker", () => {
+describe("one requirements block, resent without the marker", () => {
   const { task, replies, outputs } = recorded.requirements;
   const replay: Chokepoint = {
     ...noEdits,
@@ -134,9 +134,8 @@ describe("session 20261102T211404-06df43: one requirements block, resent without
   });
 });
 
-// The seeded-fault run of 2026-11-26 (session 20261127T050442-af793c): told that another user was
-// served the invoice, gemma4:31b sent `cat src/app.ts` three turns running, each the reply the
-// one before it had been, and the run ended there with the fault in place.
+// At temperature 0 a model can send the same command turn after turn, each reply the one before
+// it, and the run would end there with the fault in place.
 describe("an exact repeat at temperature 0", () => {
   it("is followed by one sampled reply, since the same request would only be answered the same", async () => {
     const asked: boolean[] = [];

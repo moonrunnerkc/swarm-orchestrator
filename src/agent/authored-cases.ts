@@ -99,8 +99,8 @@ const refusal =
 /**
  * A name the code refused, quoted in a case's error at the base, that the task never names: the
  * check fed the code an input of its own invention (a config key, an option), and a correct change
- * refuses it too. tracemantle c4dc276c4 (2026-11-05, rc.19): cases wrote the keys 'strict', 'author'
- * and 'key' and failed on "Unknown config key" at the base and with the human fix alike.
+ * refuses it too. Cases that write config keys of their own fail on "Unknown config key" at the
+ * base and with a correct fix alike.
  */
 export function refusedName(error: string, task: string): string | null {
   // The names the task quotes, those quoted inside its quoted examples, and its flags.

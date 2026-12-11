@@ -28,7 +28,7 @@ export function testsTouched(diff: string): string[] {
  * Each requirement's independent checks and the tests the files changed since the last measure
  * reach, after every change. The whole declared suite runs once, the first time everything else
  * passes: that is the first completion, and every verification after it runs the suite again.
- * Running the whole suite after every turn cost t6 and depose most of their wall time (17.0.0).
+ * Running the whole suite after every turn can cost a run most of its wall time.
  */
 export async function measureTree(
   checks: TurnChecks,
@@ -49,7 +49,7 @@ export async function measureTree(
   let regression = await checks.affected(changed);
   // The base's run is the first; the first completion's is the second, and the last here. The
   // completion is the independent checks', whether or not the task's tests are written yet: a
-  // test run as a process is reached by no import, and only the suite shows it (c4dc276c4).
+  // test run as a process is reached by no import, and only the suite shows it.
   const held = measured.filter((one) => one.status !== "none");
   const witnessed = held.length > 0 && held.every((one) => one.status === "passing");
   if (witnessed && (regression?.newFailures.length ?? 0) === 0 && checks.suiteRuns() <= 1)
@@ -67,7 +67,7 @@ export async function measureTree(
 export function failureLine(detail: string): string {
   const [first = "", ...rest] = detail.split("\n");
   if (!first.endsWith(":")) return first;
-  // A passing case's line (✓) can carry these words in its title (claimcheck, rc.13: a control).
+  // A passing case's line (✓) can carry these words in its title, as a control's may.
   const failing = rest.filter((line) => !/^\s*✓/.test(line));
   // The runner's summary line first; then any line naming an error or an expectation, as words.
   const named = (

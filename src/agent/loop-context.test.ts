@@ -80,9 +80,8 @@ const textOf = (turn: readonly { readonly content: string }[]) =>
   turn.map((one) => one.content).join("");
 
 describe("the prompt over a long run", () => {
-  // tracemantle sent 1,075,815 input tokens over 60 turns, depose 844,628 over 46: every turn
-  // resent the whole history, so each prompt was larger than the one before. The bound is the
-  // same whatever the context: a larger window is no reason to send more.
+  // Resending the whole history every turn makes each prompt larger than the one before. The
+  // bound is the same whatever the context: a larger window is no reason to send more.
   it.each([65_536, 262_144])(
     "stays bounded over 40 turns of sizeable output at a %i-token context",
     async (context) => {

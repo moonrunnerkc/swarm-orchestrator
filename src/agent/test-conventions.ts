@@ -209,7 +209,7 @@ export async function testConventions(
     (path) => sourceFile.test(path) && !pattern.test(path) && !path.includes("node_modules/"),
   );
   const definitions = await definitionsOf(workspace, sources, task);
-  // A test imports a module by its stem: `../src/cli.js` and `ironroot.verification.falsification`.
+  // A test imports a module by its stem: `../src/cli.js` and `pkg.verification.falsification`.
   const modules = [
     ...new Set(definitions.map((one) => basename(one.path).replace(sourceFile, ""))),
   ];
@@ -256,9 +256,8 @@ export async function testConventions(
 
 /**
  * Whether pytest's addopts turn coverage on, read whole: on one line, or a TOML list over several.
- * ironroot (2026-11-05, rc.19) lists them one a line, with --cov-fail-under=30, so a single
- * authored check ran under the threshold and its control's run alone printed "ERROR: Coverage
- * failure".
+ * Listed one a line with --cov-fail-under, they put a single authored check under the threshold,
+ * and its control's run alone prints "ERROR: Coverage failure".
  */
 export function coverageAddopts(config: string): boolean {
   const value = /^\s*addopts\s*=\s*(\[[^\]]*\]|[^\n]*)/m.exec(config)?.[1] ?? "";

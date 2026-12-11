@@ -24,7 +24,7 @@ describe("the files a task names by path", () => {
 });
 
 describe("a file's outline", () => {
-  // claimcheck's src/adapters/worktree-toolchain.ts, cut down (2026-11-05, rc.10).
+  // A TypeScript adapter module, cut down.
   it("holds its imports and whole signatures, and no bodies", () => {
     const text = [
       'import { exec } from "../util/exec.js";',
@@ -50,7 +50,7 @@ describe("a file's outline", () => {
     ]);
   });
 
-  // fix-tracemantle-f69ad0c58 (2026-11-07): tests built a ParsedSkill with fields it lacks.
+  // An author shown no fields builds a ParsedSkill with fields it lacks.
   it("keeps a Python class's fields and method signatures", () => {
     const text = [
       "@dataclass(frozen=True)",
@@ -109,8 +109,8 @@ describe("the base's source an author is shown", () => {
     ]);
   });
 
-  // The invoice example (2026-11-26): shown only a test that imports data.ts, the author read a
-  // `userId` the data does not have; data.ts was one import from the test it was shown.
+  // An author shown only a test that imports data.ts reads a `userId` the data does not have;
+  // data.ts is one import from the test it is shown.
   it("shows a small file whole and a large one outlined, seeds first, then their imports", async () => {
     const files = {
       "src/app.ts": `import { invoices } from "./data.ts";\nexport function handle(): void {\n${filler}\n}\n`,
@@ -130,7 +130,7 @@ describe("the base's source an author is shown", () => {
     expect(shown[1]?.lines.join("\n")).toContain("readonly ownerId: string;");
   });
 
-  // The invites example (2026-11-27): its 3.2 KB handler was outlined, the routes with it.
+  // A handler of a few KB shown as an outline loses its routes.
   it("shows a handler of a few thousand characters whole, and outlines it once the budget is short", async () => {
     const routes = Array.from({ length: 90 }, (_, at) => `  if (path === "/r${at}") return ${at};`);
     const handler = `export function handle(path: string): number {\n${routes.join("\n")}\n  return 0;\n}\n`;
@@ -166,7 +166,7 @@ describe("the base's source an author is shown", () => {
 describe("how the base's code is loaded and started", () => {
   const example = { path: "test/a.test.ts", content: 'import { test } from "node:test";\n' };
 
-  // The invoice example's repair task (2026-11-26): the draft used require in an ES module.
+  // An author not told how the package loads code drafts require in an ES module.
   it("says an ES module package takes import, that node strips the types, and how the app starts", async () => {
     const repo = await repository({
       "package.json": JSON.stringify({

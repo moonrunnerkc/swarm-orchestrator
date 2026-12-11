@@ -116,9 +116,9 @@ describe("replacing exactly once", () => {
     });
   });
 
-  // The installed 16.0.3 dossier run (session 20261104T141857-20e7e3): the model wrote its fence as
-  // ```edit path=src/adversarial/fs-walk.ts, was told "path=src/adversarial/fs-walk.ts does not
-  // exist", checked that the file existed, and sent the same block five times more.
+  // A fence written as ```edit path=src/adversarial/fs-walk.ts names no file of that spelling:
+  // told only "path=src/adversarial/fs-walk.ts does not exist", a model that sees the file is
+  // there sends the same block again.
   it("quotes the path as it read it when no file is there, and says how a fence names one", async () => {
     const root = await mkdtemp(join(tmpdir(), "edit-"));
     await writeFile(join(root, "fs-walk.ts"), "const a = 1;\n");
@@ -132,8 +132,8 @@ describe("replacing exactly once", () => {
   });
 });
 
-// ironroot (2026-11-04, session 20261105T081734-bfcef7): a SEARCH that joined a signature the
-// file spreads over two lines was refused four times with only "copy the lines exactly".
+// A SEARCH that joins a signature the file spreads over two lines needs more than "copy the
+// lines exactly" to be mended.
 describe("a SEARCH part that matches nothing", () => {
   it("is refused with the file's line its first line was copied from", () => {
     const file = [
@@ -179,9 +179,8 @@ describe("where a SEARCH part parts from the file", () => {
   });
 });
 
-// fix-tracemantle-c4dc276c4 (Arm B, rc.7, 2026-11-07): the model's own test had comment lines
-// between those its SEARCH named; each refusal showed one more of the file's lines, and the run
-// ended on three edits that never applied.
+// The file has comment lines between those the SEARCH names; a refusal that shows one more of
+// the file's lines each time costs an edit for every such line.
 describe("a SEARCH the file interleaves with lines it lacks", () => {
   it("is shown the file's lines from where they part, to copy whole", () => {
     const file = [
@@ -222,8 +221,8 @@ describe("a SEARCH the file interleaves with lines it lacks", () => {
   });
 });
 
-// ironroot (2026-11-05, rc.7 run): the file has the signature on one line; the model sent it over
-// three, so no line of its SEARCH started a match and the refusal showed a window elsewhere.
+// The file has the signature on one line and the SEARCH has it over three, so no line of the
+// SEARCH starts a match and a window of the closest lines lands elsewhere.
 describe("a SEARCH whose first line the file keeps longer", () => {
   it("is shown the file's line as it is", () => {
     const file = ["x", "async def _falsify(session: S, run_id: str) -> A:", "    pass"].join("\n");

@@ -49,9 +49,8 @@ function cut(path: string, section: string, bytes: number): string {
 /**
  * The diff as a turn shows it, within `cap` bytes, with every changed file named under its own
  * header. Cut from the middle as a whole, a diff loses the headers between its ends, and the
- * end of the last file's change reads as part of the first file's: t6 (session
- * 20261103T213819-76ab1e) read the second re-export shim as written into the first file and
- * reread that file until the run stopped. Each file gets a share of the cap instead; a small
+ * end of the last file's change reads as part of the first file's: a second re-export shim
+ * reads as written into the first file. Each file gets a share of the cap instead; a small
  * file keeps all of its change and leaves the rest to the larger ones.
  */
 export function diffView(diff: string, cap: number): string {

@@ -5,13 +5,11 @@ import { readShellCommand } from "./shell-command.ts";
 import { pathsWhereTheyRun } from "./working-directories.ts";
 
 /**
- * The four shell calls the policy guard denied during the Swarm launch of 2026-10-20 on
- * minimatch (ledger 20261020T233810-339b33, records 405, 423, 441 and 527), verbatim. Each was a
- * `node -e` program probing the library in the workspace, and each denial named an absolute
- * path that appears only in a comment of the program: `/a/b`, `/a/b/c` and `/b/c/d/a` are the
- * example paths the task text uses, written into comments while the model reasoned about them.
- * The reader offered the comment's words as paths; the guard resolved them outside the
- * workspace; the probe never ran.
+ * Four recorded shell calls the policy guard must not deny, verbatim. Each is a `node -e`
+ * program probing the library in the workspace, with an absolute path that appears only in a
+ * comment of the program: `/a/b`, `/a/b/c` and `/b/c/d/a` are example paths from the task text,
+ * written into comments as the model reasons about them. A reader that offers the comment's
+ * words as paths has the guard resolve them outside the workspace, and the probe never runs.
  */
 const workspace =
   "/Users/brad/swarm-comparison-work/minimatch-bugfix-partial-globstar.swarm-sAJOSf/workspace";
@@ -44,7 +42,7 @@ function namedOutsideComments(code: string, word: string): boolean {
   return withoutComments.split(/\s+/).includes(word);
 }
 
-describe("the recorded inline-program denials of 2026-10-20", () => {
+describe("the recorded inline-program denials", () => {
   it("were each denied on a word that only a comment of the program carried", () => {
     for (const denial of denials) {
       expect(denial.decision).toBe("denied");

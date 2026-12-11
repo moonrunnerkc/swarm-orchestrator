@@ -49,8 +49,7 @@ const report: RunReportFile = {
 };
 
 describe("the run's report", () => {
-  // tracemantle (session 20261101T125501-97efc9): the change did not apply, no check ran, and
-  // neither the summary nor the report said why.
+  // Where the change does not apply and no check runs, the summary and the report say why.
   it("says why no check ran against the delivered change, in the verifier's words", () => {
     expect(summaryLines(report, { markdown: "/x/report.md" })).toContain(
       "not checked  the change does not apply: error: uv.lock: already exists in working directory",
@@ -100,8 +99,8 @@ describe("the worktree's Python environment in the report", () => {
 });
 
 describe("each requirement as asked, as read, and as judged", () => {
-  // claimcheck (session 20261101T064120-2e5241): the summary printed "R1 satisfied" and nothing
-  // else, so Stryker 10.1.1 against "the latest 9.x" could only be seen in the session directory.
+  // A summary that prints "R1 satisfied" and nothing else hides what was judged: Stryker 10.1.1
+  // against "the latest 9.x" would be seen only in the session directory.
   const task =
     "Bump vitest from 4.1.8 to 4.1.10 (or both Stryker packages to the latest 9.x if one exists).";
   const outcome: RunReportFile["requirements"][number] = {

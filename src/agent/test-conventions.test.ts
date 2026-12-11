@@ -17,8 +17,8 @@ async function repository(files: Readonly<Record<string, string>>): Promise<stri
   return repo;
 }
 
-// pubprep's --reviewers task (2026-11-04): the first live author imported ../src/index.js,
-// which pubprep does not have, because it was shown a test that imports nothing the task names.
+// An author shown a test that imports nothing the task names imports a module the repository
+// does not have, such as ../src/index.js.
 const reviewers =
   "parseArgs returns the choice as `reviewers`. orchestrate takes the same list; main passes it.";
 
@@ -76,7 +76,7 @@ describe("a repository's test conventions", () => {
 });
 
 describe("coverage in pytest's addopts", () => {
-  // ironroot (2026-11-05, rc.19): one option a line, so a check of one file ran under the threshold.
+  // One option a line: unread, a check of one file runs under the threshold.
   it("is read from a list over several lines, as from one line", () => {
     const listed =
       '[tool.pytest.ini_options]\naddopts = [\n    "-v",\n    "--cov=src/ironroot",\n    "--cov-fail-under=30",\n]\n';

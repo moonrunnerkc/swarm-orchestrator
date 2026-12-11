@@ -1,9 +1,9 @@
 /**
  * The release's pre-publish smoke: a real sealed task, feature-pubprep, through the packed install.
  * The packed agent and the verifier it pins are installed into an empty prefix and pubprep is
- * cloned at the task's base. A stub model then gives the check author a recorded reply (the check
- * gemma4:31b wrote for this wording in an authoring trial, which held the reference patch in the
- * verifier's container) and gives the loop one write block per file of a patch the corpus judges
+ * cloned at the task's base. A stub model then gives the check author a recorded reply (a check
+ * a local model wrote for this wording, which holds the reference patch in the verifier's
+ * container) and gives the loop one write block per file of a patch the corpus judges
  * complete (`reference-2`, which also adds the tests the wording asks for). Everything else is the
  * packed product: the author's check validated at the base, the harness's checks after each
  * change, and the verifier. The run must report complete, and the sealed judge, with the corpus's

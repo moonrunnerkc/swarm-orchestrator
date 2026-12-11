@@ -21,7 +21,7 @@ async function harnessCheckPurposes(session: string): Promise<string[]> {
 const moduleTest = (name: string, call: string, value: number) =>
   `import { test } from "node:test";\nimport assert from "node:assert/strict";\nimport { ${name} } from "../${name}.mjs";\ntest("${name} holds", () => assert.equal(${call}, ${value}));\n`;
 
-// A repository shaped like tracemantle's: several modules, each with its own test file.
+// A repository of several modules, each with its own test file.
 const modules = {
   "twice.mjs": "export const twice = (n) => n * 2;\n",
   "test/twice.test.mjs": moduleTest("twice", "twice(3)", 6),
@@ -32,9 +32,9 @@ const modules = {
 };
 
 describe("the declared suite runs whole only where a completion is at stake", () => {
-  // t6 and depose (17.0.0 sealed set): once R1's checks held, the whole suite ran after every
-  // turn that changed the tree, and their wall time rose most. Here the per-turn regression is
-  // the tests the change reaches; the whole suite runs at the base and at the first completion.
+  // Running the whole suite after every turn that changes the tree costs most of a run's wall
+  // time once R1's checks hold. The per-turn regression is the tests the change reaches; the
+  // whole suite runs at the base and at the first completion.
   it("runs the whole suite at most twice over a 20-turn run", async () => {
     const breakTwice = bash(
       [
@@ -57,8 +57,8 @@ describe("the declared suite runs whole only where a completion is at stake", ()
     expect(ran.report.resources.suiteRuns).toBe(whole.length);
   });
 
-  // t6 (Arm B, 2026-11-06), and the 17.0.0 report's open item 8: R1's claims held, the change broke
-  // tests that passed at the base, and the stop said only that 3 turns changed nothing.
+  // R1's claims can hold while the change breaks tests that passed at the base; a stop that says
+  // only that 3 turns changed nothing hides the regression.
   it("names the regression where a stop leaves every requirement passing", async () => {
     const breakTwice = bash(
       [
@@ -87,9 +87,9 @@ describe("the declared suite runs whole only where a completion is at stake", ()
     );
   });
 
-  // fix-tracemantle-c4dc276c4 (Arm B, 2026-11-06): the model's own test file failed to import, no
-  // test that passed at the base broke, and the note said only that nothing newly failed. The
-  // model spent its last turns looking for an error it was never shown.
+  // A test file the model adds can fail to import while no test that passed at the base breaks.
+  // A note saying only that nothing newly failed leaves the model looking for an error it is
+  // never shown.
   it("shows a test the change adds that fails, with what it printed", async () => {
     const broken = `import { test } from "node:test";\nimport { thrice } from "../twice.mjs";\ntest("thrice", () => thrice(1));\n`;
     const model = scripted([write("test/thrice.test.mjs", broken), bash("ls")]);
@@ -99,8 +99,8 @@ describe("the declared suite runs whole only where a completion is at stake", ()
     expect(shown).toMatch(/does not provide an export named 'thrice'/);
   });
 
-  // t6 (Arm B, 2026-11-06): warned that one more quiet turn ended the run, the model sent its fix
-  // in a reply refused for its form, and the refusal was counted as that quiet turn.
+  // A model warned that one more quiet turn ends the run may send its fix in a reply refused for
+  // its form; the refusal is not that quiet turn.
   it("does not count a reply refused for its form as a turn that changed nothing", async () => {
     const breakTwice = bash(
       [
@@ -115,9 +115,9 @@ describe("the declared suite runs whole only where a completion is at stake", ()
     expect(ran.report.state).toBe("complete");
   });
 
-  // fix-tracemantle-c4dc276c4 (Arm B, rc.6, 2026-11-07): the user's check passed, the task asked
-  // for tests, so R1 stayed open and the whole suite never ran. The change broke a test that runs
-  // the CLI as a process, which no import reaches, and the model was never told.
+  // Where the user's check passes and the task asks for tests, R1 stays open. A change can still
+  // break a test that runs the CLI as a process, which no import reaches; only the whole suite
+  // shows it to the model.
   it("runs the suite once the independent checks pass, though the task still asks for tests", async () => {
     const cli = {
       "cli.mjs": 'import { twice } from "./twice.mjs";\nconsole.log(twice(3));\n',

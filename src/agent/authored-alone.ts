@@ -14,9 +14,8 @@ const printedError = /^(?:error|fatal|ERROR|FATAL)\b:? (.+)$/gm;
 
 /**
  * The failing cases that pass when run alone at the base: their failure there came from what the
- * cases before them left behind, so no change to the code decides them. pubprep (2026-11-05, rc.13
- * and rc.17): a case read orchestrate's first mocked call, which an earlier case had made itself,
- * and failed on every tree; alone, it passed.
+ * cases before them left behind, so no change to the code decides them. A case that reads a
+ * mock's first call, which an earlier case made itself, fails on every tree; alone, it passes.
  */
 export async function passingAlone(
   chokepoint: Chokepoint,
@@ -41,9 +40,9 @@ export async function passingAlone(
 /**
  * Why a control case, run alone at the base, shows the code refused before the work: it printed
  * an error, where a control drives behavior that succeeds now. A control passes by its own assertions, which
- * can hold with the work never reached. pubprep (2026-11-05 trial 10): main() ran in an empty
- * directory, printed that it is not a git repository and returned, and the control's assertion
- * on an orchestrate call that never came held anyway.
+ * can hold with the work never reached. A main() run in an empty directory prints that it is
+ * not a git repository and returns, and a control's assertion on a call that never comes holds
+ * anyway.
  */
 
 export async function controlsRefused(

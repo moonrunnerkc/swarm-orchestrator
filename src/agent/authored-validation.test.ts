@@ -23,7 +23,7 @@ const test = {
 };
 
 describe("an authored control case", () => {
-  // pubprep (2026-11-05, rc.12): main() was driven from /tmp and refused before the work.
+  // A control that drives main() where it refuses before the work fails at the base.
   it("refuses the check where it fails at the base, naming its error", async () => {
     const workspace = await mkdtemp(join(tmpdir(), "control-"));
     const output = [
@@ -47,8 +47,8 @@ describe("an authored control case", () => {
     expect(ran.reasons).toEqual([]);
   });
 
-  // pubprep (2026-11-05 trial 10): main() ran in an empty directory and printed that it is not a
-  // git repository, and the control's assertion held with orchestrate never called.
+  // main() run in an empty directory prints that it is not a git repository, and the control's
+  // assertion holds with orchestrate never called.
   it("refuses the check where the control, run alone, makes the code print an error", async () => {
     const workspace = await mkdtemp(join(tmpdir(), "control-"));
     const base = failing(
@@ -83,9 +83,8 @@ describe("an authored control case", () => {
 });
 
 describe("an authored case that passes when run alone", () => {
-  // Such a case was once left out by name and the rest kept; a check is now taken whole or sent back.
-  // pubprep (2026-11-05, rc.13 and rc.17): it read orchestrate's first mocked call, made by an
-  // earlier case, and failed on every tree.
+  // A check is taken whole or sent back, never kept with the case left out. Such a case reads
+  // what an earlier case left, here orchestrate's first mocked call, and fails on every tree.
   it("is sent back by name, since what fails it is another case's leftovers", async () => {
     const workspace = await mkdtemp(join(tmpdir(), "alone-"));
     const base = [
@@ -127,7 +126,7 @@ describe("an authored case that passes when run alone", () => {
 });
 
 describe("a control case under a coverage threshold", () => {
-  // ironroot (2026-11-05, rc.19): run alone, it passed and pytest-cov printed the threshold's error.
+  // Run alone, the control passes and pytest-cov prints the threshold's error.
   it("is not taken for the code refusing", async () => {
     const workspace = await mkdtemp(join(tmpdir(), "coverage-"));
     const base = failing("test_scan_finds_the_pattern", "AssertionError: assert [] == ['x']");

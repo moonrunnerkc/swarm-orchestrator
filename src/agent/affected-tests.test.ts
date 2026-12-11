@@ -20,7 +20,7 @@ const pythonTest = (path: string) => /(^|\/)test_[^/]*\.py$/.test(path);
 const scriptTest = (path: string) => /\.test\.[cm]?[jt]s$/.test(path);
 
 describe("the tests a change reaches", () => {
-  // tracemantle's layout: a package under src/, tests importing it by its dotted name.
+  // A package under src/, tests importing it by its dotted name.
   it("follows Python imports through a src layout, relative imports and conftest", async () => {
     const root = await repository({
       "src/tracemantle/__init__.py": "",
@@ -66,7 +66,7 @@ describe("the tests a change reaches", () => {
     ]);
   });
 
-  // t6's move: the old module is deleted, and a test that still imports it must run.
+  // A move deletes the old module, and a test that still imports it must run.
   it("reaches the tests that still import a file the change deleted", async () => {
     const root = await repository({
       "src/pkg/__init__.py": "",

@@ -8,18 +8,18 @@ import { hostExecutor } from "./executor.ts";
 import { createPolicyGuard } from "./policy-guard.ts";
 
 /**
- * A relative path after a `cd` names a file under the directory the `cd` moved to. The four path
- * refusals of this kind in the 2026-11-01 acceptance sessions, verbatim from their ledgers, each
- * refused as "resolves outside the workspace" though the path named the workspace's own file.
+ * A relative path after a `cd` names a file under the directory the `cd` moved to. Four recorded
+ * commands of this kind, verbatim from their ledgers, each naming the workspace's own file, which
+ * must not be refused as "resolves outside the workspace".
  */
 const recorded = [
   {
-    at: "20261101T053630-ed48ab record 37",
+    at: "record 37",
     command:
       "cd packages/narrative && npx vitest run test/render.test.ts --config ../../vitest.config.ts 2>&1 | tail -30",
   },
   ...[11, 14, 17].map((sequence) => ({
-    at: `20261101T144722-d7f096 record ${sequence}`,
+    at: `record ${sequence}`,
     command:
       'cd src/tracemantle && grep -rn "history_io\\|history_store" --include="*.py" . | grep -v "core/history_io.py\\|history_store.py"; echo ---; grep -rn "from tracemantle.core.history_io\\|from tracemantle.history_store\\|import history_store\\|import history_io" ../../tests ../../src ../../scripts ../../docs 2>/dev/null',
   })),
@@ -82,13 +82,13 @@ afterEach(async () => {
 
 const pathRefusal = /resolves outside the workspace|denied path|credential denylist/;
 
-describe("the path refusals of 2026-11-01 on a relative path after cd", () => {
+describe("recorded path refusals on a relative path after cd", () => {
   it.each(recorded)("checks $at from the directory the cd moved to", async ({ command }) => {
     const outcome = await run("ask").run(command);
     expect(outcome.output).not.toMatch(pathRefusal);
   });
 
-  it("runs the tracemantle command and finds the workspace's own tests", async () => {
+  it("runs the second recorded command and finds the workspace's own tests", async () => {
     const outcome = await run("ask").run(recorded[1]?.command ?? "");
     expect(outcome).toMatchObject({ decision: "allowed" });
     expect(outcome.output).toContain("../../tests/test_io.py:1:from tracemantle.core.history_io");

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { claimsAtBase } from "./authored-claims.ts";
 
-/** tracemantle's base, cut down: history_io.py defines load_ledger and imports Ledger. */
+/** A Python package's base, cut down: history_io.py defines load_ledger and imports Ledger. */
 async function base(): Promise<string> {
   const repo = await mkdtemp(join(tmpdir(), "claims-"));
   await mkdir(join(repo, "src", "tracemantle", "core"), { recursive: true });
@@ -18,7 +18,7 @@ async function base(): Promise<string> {
     join(repo, "src", "tracemantle", "core", "history_io.py"),
     "from tracemantle.core.history import Ledger\n\n\ndef load_ledger(path):\n    return Ledger()\n",
   );
-  // skillcheck keeps a file of the same name, as tracemantle's repository does.
+  // skillcheck keeps a file of the same name, as a repository of two packages can.
   await mkdir(join(repo, "src", "skillcheck", "core"), { recursive: true });
   await writeFile(
     join(repo, "src", "skillcheck", "core", "history_io.py"),

@@ -202,7 +202,7 @@ const commonParts = new Set(
 
 /**
  * Whether a test file's path shares a word with the task: a failing base test the task bears on.
- * A README test-count claim failing at tracemantle's base shares none with a template fix.
+ * A README test-count claim failing at the base shares none with a template fix.
  */
 function bearsOn(task: string): (path: string) => boolean {
   const words = new Set(

@@ -64,8 +64,8 @@ describe("the conversation a turn sends", () => {
     expect(stateBlock(quiet, initialRecord("Fix clamp."))).toMatch(/^Requirements as recorded/);
   });
 
-  // A runtime's prompt cache holds a prefix only while its bytes repeat. The window used to move
-  // one turn at a time, rewriting the turn that left it, so nothing after it was ever cached.
+  // A runtime's prompt cache holds a prefix only while its bytes repeat. A window moved one turn
+  // at a time rewrites the turn that leaves it, so nothing after it is ever cached.
   it("moves the window a block at a time, so the turns before it repeat byte for byte", () => {
     const conversation = createConversation({ system: "s", task: "t", opening: "Begin." });
     const output = `${"start\n"}${"middle\n".repeat(400)}end`;

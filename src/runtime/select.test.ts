@@ -101,9 +101,9 @@ describe("choosing a model", () => {
   });
 });
 
-// 2026-11-05: gemma4:31b, 12 of 14 finished tasks complete here, went under the even prior for
-// untried models after a day of development runs that ended for want of independent evidence,
-// each counted against it, and `auto` then chose a worse model.
+// Runs that end for want of independent evidence do not count against the model: counted, they
+// put a model with a good record under the even prior for untried models, and `auto` chooses a
+// worse one.
 describe("runs that do not measure the model", () => {
   const good = profile({ "digest-gemma": { complete: 12, other: 2, legacyOther: 2 } });
   const both = [candidate("gemma", 3.1e10), candidate("untried", 2e10)];
@@ -182,9 +182,8 @@ describe("probing strongest first", () => {
     ).toBe(false);
   });
 
-  // The installed 16.0.3 run of 2026-11-04 (session 20261104T141857-20e7e3): qwen3.6:35b-a3b was
-  // ready with 2 of 5 tasks complete, the next model was smaller with 2 of 7, and probing stopped
-  // there, so gemma4:31b further down the list, with 7 of 9, was never a candidate.
+  // The first ready model has 2 of 5 tasks complete and the next is smaller with 2 of 7. Probing
+  // that stops there never reaches a model further down the list with 7 of 9.
   it("goes on past a smaller model to one further down whose record is better", () => {
     const records = profile({
       "digest-qwen": { complete: 2, other: 3 },
@@ -198,9 +197,8 @@ describe("probing strongest first", () => {
   });
 });
 
-// 2026-11-04: gemma4:31b, 12 of 14 finished tasks complete here, stalled on the feature, refactor
-// and upgrade and was handed to qwen3.6:35b-a3b, 3 of 8, which looped the same way. The handoff
-// went to the larger model, not the better one.
+// A stalled run goes to the model with the better record for the task's kind, not to the
+// larger one: a larger model with a worse record loops the same way.
 describe("whom a stalled run is handed to", () => {
   const record = (complete: number, other: number, kind = "feature") => ({
     complete,

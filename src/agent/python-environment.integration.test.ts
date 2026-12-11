@@ -89,8 +89,8 @@ describe("the worktree's Python environment", () => {
     );
   });
 
-  // ironroot (session 20261101T203914-4e0ccd): a pyproject.toml and an editable .venv, no uv.lock;
-  // the agent ran with no environment at all while the verifier resolved one for itself.
+  // A pyproject.toml and an editable .venv, no uv.lock: the agent must not run with no
+  // environment at all while the verifier resolves one for itself.
   it("is resolved and built the verifier's way where the project has no uv.lock, and the lock stays out of the patch", async () => {
     const probe = await fixture({
       ".gitignore": ".venv/\n__pycache__/\n",

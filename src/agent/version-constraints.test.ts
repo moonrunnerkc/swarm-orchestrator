@@ -17,7 +17,7 @@ const claimcheck: Dependency[] = [
 ];
 
 describe("version constraints read from a task's wording", () => {
-  it("reads claimcheck's task: vitest pinned, both Stryker packages to the latest 9.x", () => {
+  it("reads an upgrade task: vitest pinned, both Stryker packages to the latest 9.x", () => {
     const task =
       "Bump vitest from 4.1.8 to 4.1.10 (or both Stryker packages to the latest 9.x if one exists), update package-lock.json, and adapt any hard-coded version (strykerVersionFor in src/adapters/worktree-toolchain.ts) with a test.";
     const { constraints, notes } = versionConstraintsOf(task, claimcheck);
@@ -47,7 +47,7 @@ describe("version constraints read from a task's wording", () => {
     expect(notes).toEqual([]);
   });
 
-  it("reads dependency-detector's PyPI pin", () => {
+  it("reads a PyPI pin", () => {
     const task =
       "Bump pytest from 9.0.2 to 9.2.0 in pyproject.toml and uv.lock (uv lock --upgrade-package pytest), and adapt any code or test the upgrade breaks.";
     const { constraints } = versionConstraintsOf(task, [{ name: "pytest", ecosystem: "pypi" }]);
@@ -139,8 +139,7 @@ describe("the workspace's declared dependencies", () => {
   });
 });
 
-// claimcheck's upgrade (2026-11-05, rc.7 sealed-set run): only the name nearest "to" was held,
-// so vitest and @stryker-mutator/core went unchecked.
+// Holding only the name nearest "to" would leave vitest and @stryker-mutator/core unchecked.
 describe("names joined in one version phrase", () => {
   it("are each held to its range, with the whole phrase as the wording", () => {
     const deps = [

@@ -48,8 +48,8 @@ describe("the user supplies the oracle", () => {
     );
   });
 
-  // fix-tracemantle-f69ad0c58 (Arm B, 2026-11-06): the held-out set is a test and the fixture
-  // files it reads; each fixture was taken for a test of its own and refused as not collected.
+  // A held-out set can be a test and the fixture files it reads; a fixture is not a test of its
+  // own, to be refused as not collected.
   it("lays a supplied directory's other files beside its tests, as fixtures, never as checks", async () => {
     const probe = await fixture(passingBase);
     const reads = `import { test } from "node:test";\nimport assert from "node:assert/strict";\nimport { readFileSync } from "node:fs";\nimport { half } from "../half.mjs";\ntest("half of the fixture", () => assert.equal(half(Number(readFileSync(new URL("./fixtures/ten.txt", import.meta.url), "utf8"))), 5));\n`;
@@ -71,11 +71,10 @@ describe("the user supplies the oracle", () => {
     expect(model.seen[1]?.at(-1)?.content).not.toContain("ten.txt");
   });
 
-  // fix-tracemantle-c4dc276c4 (Arm B, rc.4, 2026-11-07): the model found the user's check path
-  // empty, wrote its own test there, and edited it for five turns. The harness laid the user's
-  // check over it for every run, so nothing ran the model's file; it was delivered, and the
-  // delivery collided with the user's own file at that path. On rc.5 the two writes put back
-  // there counted as turns that changed nothing, and with a failed `mv` they ended the run.
+  // A model that finds the user's check path empty may write its own test there and edit it for
+  // turns. The harness lays the user's check over it for every run, so nothing runs the model's
+  // file, and delivered it would collide with the user's own file at that path. A write put back
+  // there is not a turn that changed nothing.
   it("puts back a supplied check's path the model writes, keeping what it wrote apart", async () => {
     const probe = await fixture(passingBase);
     await probe.put("test/half.accept.test.mjs", acceptance("half(10), 5"));
@@ -207,9 +206,8 @@ describe("authored checks are shown, written out, or used as written", () => {
 });
 
 describe("a run with no independent check stops before its first edit", () => {
-  // upgrade-claimcheck, fix-tracemantle-f69ad0c58, fix-claimcheck-d2f136c and c4dc276c4's rerun
-  // (17.0.0 sealed set): every author attempt was refused, and each run spent its turns on a task
-  // whose completion nothing could witness.
+  // Where every author attempt is refused, a run would spend its turns on a task whose
+  // completion nothing can witness.
   it("says so, and how to supply one", async () => {
     const model = scripted([fix], { author: [noAuthoredCheck] });
     const ran = await (await fixture(passingBase)).run(model);
@@ -223,8 +221,8 @@ describe("a run with no independent check stops before its first edit", () => {
     );
   });
 
-  // tracemantle (f69ad0c58, c4dc276c4, replayed 2026-11-06): the base's only failing test was a
-  // README test-count claim, which no fix of the task's would make pass.
+  // A base's only failing test can be a README test-count claim, which no fix of the task's
+  // would make pass.
   it("is not kept going by a failing base test that has nothing to do with the task", async () => {
     const model = scripted([fix], { author: [noAuthoredCheck] });
     const unrelated = {

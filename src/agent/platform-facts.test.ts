@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { platformBlockBytes, probedTools, renderPlatform, toolFlavor } from "./platform-facts.ts";
 import { parseProbe } from "./platform-probe.ts";
 
-/** The probe's output as recorded on 2026-11-03: this Mac, and swarm-verify's node:24 image. */
+/** The probe's recorded output: a Mac, and swarm-verify's node:24 image. */
 const recorded = (name: string) =>
   parseProbe(readFileSync(join(import.meta.dirname, "fixtures", "platform", name), "utf8"));
 const darwin = recorded("darwin-probe.txt");
@@ -82,9 +82,8 @@ describe("the platform block", () => {
     expect(text).toMatch(/\(and \d+ more\)\./);
   });
 
-  // fix-tracemantle-c4dc276c4 (Arm B, 2026-11-06): the block listed python3 3.14.7 and a .venv/
-  // entry, never which was the project's; the model ran pytest under python3, without the
-  // project's plugins, three turns running.
+  // A block that lists python3 and a .venv/ entry, never which is the project's, leaves the
+  // model running pytest under python3, without the project's plugins.
   it("names the workspace's virtual environment as the Python to run the project with", () => {
     const text = block({ ...darwin, "venv.python": "Python 3.13.13" }, [".venv/", "src/"]);
     expect(text).toContain(

@@ -94,7 +94,7 @@ export function versionConstraintsOf(
       continue;
     }
     // "vitest and @vitest/coverage-v8 to ^5": the names joined to the one before "to" share its
-    // range (claimcheck, 2026-11-05: only the last name was held, and vitest went unchecked).
+    // range: with only the last name held, the others would go unchecked.
     const joined = coordinated(task.slice(0, match.index));
     const phraseText = `${joined.text}${wording}`;
     for (const one of [...joined.names.flatMap((name) => named(name, dependencies)), ...packages]) {

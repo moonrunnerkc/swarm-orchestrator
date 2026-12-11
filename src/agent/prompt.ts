@@ -100,8 +100,8 @@ const editors = new Set(["edit", "write"]);
 
 /**
  * The marker written as a fence of its own (```SWARM_TASK_COMPLETE, then a closing fence, or
- * both on one line): read as the marker on a line of its own. qwen3.6 on the 2026-11-04 upgrade
- * sent it so four times running, and the run ended as unusable replies with the work done.
+ * both on one line): read as the marker on a line of its own. A model that sends it so every
+ * turn would otherwise end its run on unusable replies with the work done.
  */
 const markerFence = new RegExp(
   `^[ \\t]*\`{3,}[ \\t]*${completionMarker}[ \\t]*(?:\\n[ \\t]*)?\`{3,}[ \\t]*$`,
@@ -110,8 +110,8 @@ const markerFence = new RegExp(
 
 /**
  * Two or more edit blocks naming one file: one edit, its pairs applied in the order sent.
- * fix-tracemantle-c4dc276c4 (Arm B, rc.8, 2026-11-07) sent its test file's two changes so four
- * replies running, each refused for two blocks, and the run ended as unusable replies.
+ * Refused as two blocks, a model that sends one file's changes so every turn ends its run on
+ * unusable replies.
  */
 const oneFile = (edits: readonly { readonly language: string; readonly info: string }[]) =>
   edits.length > 1 &&
@@ -125,9 +125,9 @@ export function parseReply(reply: string): ParsedReply {
     raw: match[4] ?? "",
     body: (match[4] ?? "").trim(),
   }));
-  // A bash block of comments alone, beside another block, is prose that runs nothing (t6,
-  // 2026-11-06: notes ahead of the edit they described). A bare fence is not read so: it may be
-  // the rest of a write block's text, closed early on a line of its own.
+  // A bash block of comments alone, beside another block, is prose that runs nothing: notes
+  // ahead of the edit they describe. A bare fence is not read so: it may be the rest of a write
+  // block's text, closed early on a line of its own.
   const prose = (block: (typeof blocks)[number]) =>
     blocks.length > 1 && block.language !== "" && !/^[ \t]*[^#\s]/m.test(block.body);
   const commands = blocks.filter((block) => shells.has(block.language) && !prose(block));
@@ -152,7 +152,7 @@ export function parseReply(reply: string): ParsedReply {
   }
   if (commands.length + records.length + edits.length > 1) {
     // A bare fence after an edit or write block is that block's own text closing it early; two
-    // whole blocks are two changes, which go in two replies (t6, 2026-11-03, sent two writes).
+    // whole blocks (two writes, say) are two changes, which go in two replies.
     const closedEarly = edits.length > 0 && blocks.some((block) => block.language === "");
     return {
       kind: "malformed",
@@ -182,8 +182,8 @@ export function parseReply(reply: string): ParsedReply {
   if (record !== undefined) return { kind: "requirements", json: record.body, complete: marked };
   const [command] = commands;
   // The marker put in a bash block, bare or echoed, says the same thing as the marker alone; local
-  // models do it after a requirements block (seen on dossier, 2026-10-31), and running it as a
-  // command would only print it back.
+  // models do it after a requirements block, and running it as a command would only print it
+  // back.
   if (command !== undefined && markerCommand.test(command.body)) return { kind: "complete" };
   if (command === undefined) {
     return marked
@@ -201,8 +201,8 @@ export function parseReply(reply: string): ParsedReply {
 
 /**
  * The reply as the loop reads it. The content comes first. A server's reasoning parser moves
- * everything before a stray `</think>` out of it (Rapid-MLX with thinking off, 2026-11-01), so a
- * reply form found only with the reasoning put back is still the model's reply.
+ * everything before a stray `</think>` out of it, with thinking off too, so a reply form found
+ * only with the reasoning put back is still the model's reply.
  */
 export function readReply(
   content: string,

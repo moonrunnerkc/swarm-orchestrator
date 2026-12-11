@@ -91,7 +91,7 @@ function programs(facts: Readonly<Record<string, string>>): string[] {
   const broken = keyed("broken.").map(([name]) => name);
   const containers = keyed("container.").map(([name]) => name);
   // The workspace's own environment, with the project's dependencies, is not the python3 on PATH
-  // (c4dc276c4, 2026-11-06: pytest under python3 lacked the project's plugins).
+  // (pytest under that one lacks the project's plugins).
   const venv = facts["venv.python"];
   return [
     `- Programs found: ${present.join(", ") || "none of those probed"}.`,

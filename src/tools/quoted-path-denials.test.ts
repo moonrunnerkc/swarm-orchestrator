@@ -5,11 +5,10 @@ import { readShellPipeline } from "./shell-command.ts";
 import { pathsWhereTheyRun } from "./working-directories.ts";
 
 /**
- * Path refusals from the acceptance sessions of 2026-11-01, verbatim from their ledgers. Of the
- * 46 path refusals across the 46 sessions, 9 named text inside a quoted argument: a sed `a`
- * command's inserted test source (`/--max-budget-usd`, `/requires`) and sed addresses
- * (`/function reproCommand/,/}/p`). The `outside-path` records are a sample of the 33 that named
- * a path outside the workspace the command really opens, and stay refused.
+ * Recorded path refusals, verbatim from their ledgers. The `quoted-text` records name text
+ * inside a quoted argument: a sed `a` command's inserted test source (`/--max-budget-usd`,
+ * `/requires`) and sed addresses (`/function reproCommand/,/}/p`). The `outside-path` records
+ * name a path outside the workspace the command really opens, and stay refused.
  */
 type Denial = (typeof denials)[number];
 
@@ -45,7 +44,7 @@ const named = (detail: string) => detail.split(" resolves outside the workspace 
 const quoted = denials.filter((denial) => denial.kind === "quoted-text");
 const outside = denials.filter((denial) => denial.kind === "outside-path");
 
-describe("the path refusals of 2026-11-01 on text inside a quoted argument", () => {
+describe("recorded path refusals on text inside a quoted argument", () => {
   it("each named text from sed's script argument, which sed reads as a program", () => {
     expect(quoted).toHaveLength(9);
     for (const denial of quoted) {
@@ -81,7 +80,7 @@ describe("the path refusals of 2026-11-01 on text inside a quoted argument", () 
   });
 });
 
-describe("the path refusals of 2026-11-01 on a path outside the workspace", () => {
+describe("recorded path refusals on a path outside the workspace", () => {
   it("are still refused, on the same path", () => {
     expect(outside.length).toBeGreaterThan(0);
     for (const denial of outside) {

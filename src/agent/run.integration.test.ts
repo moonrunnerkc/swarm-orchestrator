@@ -70,8 +70,8 @@ describe("swarm run", () => {
   });
 
   it("acts on a reply form a server's reasoning parser moved out of the content", async () => {
-    // Rapid-MLX with thinking off moves everything before a stray </think> into
-    // reasoning_content (seen on dossier, 2026-11-01).
+    // A server with thinking off can move everything before a stray </think> into
+    // reasoning_content.
     const probe = await fixture();
     const model = scripted([{ content: "I'll look.", reasoning: bash("cat half.mjs") }, fix]);
     const ran = await probe.run(model);

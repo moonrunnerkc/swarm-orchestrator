@@ -47,8 +47,8 @@ export const securityPrompt = [
 /**
  * Where a draft binds a check to something other than what the task asks for: its request,
  * where the task names requests, and the status the legitimate use gets, where it names one. A
- * draft for `DELETE /notes/:slug` bound ownership to the list every account can already read,
- * which no change could satisfy (notes example, 2026-11-26).
+ * draft for `DELETE /notes/:slug` that binds ownership to the list every account can already
+ * read is one no change can satisfy.
  */
 function misbound(file: SecurityFile, task: string): string[] {
   const named = [...task.matchAll(/\b(GET|POST|PUT|PATCH|DELETE)\s+(\/[\w\-./:{}]*)/g)];

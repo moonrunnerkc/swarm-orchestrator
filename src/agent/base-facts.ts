@@ -96,8 +96,8 @@ export function outlineOf(text: string): string[] {
 /**
  * The base's source a check written apart from the change needs, within a budget: the seed files,
  * then what they import, three steps out; a small file whole, a larger one outlined. An author
- * shown only a test wrote `userId` where the data has `ownerId` (invoice example, 2026-11-26);
- * one shown a 3 KB handler as an outline invented its routes (invites example, 2026-11-27).
+ * shown only a test writes `userId` where the data has `ownerId`; one shown a 3 KB handler as an
+ * outline invents its routes.
  */
 export async function baseFacts(
   workspace: string,

@@ -52,11 +52,11 @@ const exists = (workspace: string, rel: string) => existsAt(join(workspace, rel)
 
 /**
  * Why a claim's path cannot be where a correct change puts the file. It is under a top-level
- * directory the repository does not have, named for a package it keeps under src/
- * (tracemantle, replayed 2026-11-05: the wording says tracemantle/history/); or it is the tail of
- * a path the repository has, written without the directories above it (tracemantle, the rc.7 run:
- * "core/history_io.py" for src/tracemantle/core/history_io.py), or an old path said to provide a
- * name that the repository keeps elsewhere ("core/history_store.py" for src/tracemantle/history_store.py).
+ * directory the repository does not have, named for a package it keeps under src/ (the wording
+ * says pkg/history/ for src/pkg/history/); or it is the tail of a path the repository has,
+ * written without the directories above it ("core/history_io.py" for
+ * src/pkg/core/history_io.py), or an old path said to provide a name that the repository keeps
+ * elsewhere ("core/history_store.py" for src/pkg/history_store.py).
  */
 async function placement(
   workspace: string,
@@ -80,9 +80,9 @@ async function placement(
 
 /**
  * Why a claim that a new module defines a name cannot hold after a move: the file it moves from,
- * the tracked file of that name nearest it, does not define the name itself (it imports it). tracemantle
- * (the rc.7 run): history_store.py imports Ledger from core/history, so no move of that file
- * makes the new module define Ledger.
+ * the tracked file of that name nearest it, does not define the name itself (it imports it).
+ * Where history_store.py imports Ledger from core/history, no move of that file makes the new
+ * module define Ledger.
  */
 async function notInSource(
   workspace: string,
@@ -123,9 +123,9 @@ const testPath =
 
 /**
  * Why a claim that a source file is gone cannot hold: the wording keeps the old paths (re-export
- * shims, old imports that keep working), so a correct change leaves the file there. t6 (2026-11-05,
- * rc.13): "leaving re-export shims at the old paths", and the author claimed both old modules
- * absent; the model left the shims, as asked, and the claims failed it. A test file may still move.
+ * shims, old imports that keep working), so a correct change leaves the file there. Under
+ * "leaving re-export shims at the old paths", a claim that the old modules are absent fails a
+ * model that leaves the shims as asked. A test file may still move.
  */
 function keptByWording(
   claim: StructureClaim,

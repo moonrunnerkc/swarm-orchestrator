@@ -97,8 +97,8 @@ export async function runCommandStep(input: {
   const where = saved !== null && bytes > outputCap ? `\n[full output: ${saved}]` : "";
   const lastLine = outcome.output.trimEnd().split("\n").at(-1)?.trim() ?? "";
   const ok = outcome.decision === "allowed" && exitCode === 0;
-  // claimcheck (2026-11-05, rc.13): the model read the authored test's path three times, was told
-  // no such file each time, and the run stopped there.
+  // A model that reads the authored test's path is told why it is not in the tree, not just
+  // that there is no such file.
   const named = isEdit
     ? []
     : (input.withheld ?? []).filter(

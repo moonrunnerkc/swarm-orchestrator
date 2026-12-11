@@ -85,7 +85,7 @@ export async function authorChecks(input: {
     ...rest,
   });
   // One retry with the reason, and a third only where the second was refused for a new one: a
-  // check that cannot run hides its next fault until the first is gone (pubprep, 2026-11-05).
+  // check that cannot run hides its next fault until the first is gone.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     if (attempt === 3 && attempts[0]?.join("; ") === attempts[1]?.join("; ")) break;
     let content: string;

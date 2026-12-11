@@ -174,10 +174,9 @@ function collectionErrors(lines: readonly string[]): Set<string> {
 
 /**
  * The end of a check's output, bounded, with the runner's failure summary kept ahead of it where
- * the end alone would cut it: a warning printed after pytest's summary (ironroot, 2026-11-06)
- * otherwise pushed out the one line that said what failed. Why a module failed to load goes
- * first: every failure downstream follows from it, and its summary line names only the module
- * (t6, 2026-11-07).
+ * the end alone would cut it: a warning printed after pytest's summary otherwise pushes out
+ * the one line that says what failed. Why a module failed to load goes first: every failure
+ * downstream follows from it, and its summary line names only the module.
  */
 export const excerpt = (text: string, bytes = 1800) => {
   const plain = plainOutput(text);
@@ -209,7 +208,7 @@ export function addedFailing(before: TestReport, now: TestReport | null): string
 /**
  * What newly fails against the base, and the tests the change adds that fail, with the run's
  * output. A test the change adds broke nothing at the base, but its error is the model's to read
- * (c4dc276c4, 2026-11-06: an import error in its own test file was reported as no failure).
+ * (an import error in its own test file is a failure, not the absence of one).
  */
 export function failuresDetail(
   newFailures: readonly string[],

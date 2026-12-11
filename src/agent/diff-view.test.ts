@@ -14,9 +14,9 @@ const header = (path: string, created = false) => [
 ];
 
 /**
- * The shape of the diff t6 step 12 read (session 20261103T213819-76ab1e): both modules moved
- * into a new package and a re-export shim written at each old path. Cut from the middle of the
- * whole diff, only the first file's header survived, and the second shim read as the first's.
+ * The shape of a diff that moves two modules into a new package and writes a re-export shim at
+ * each old path. Cut from the middle of the whole diff, only the first file's header survives,
+ * and the second shim reads as the first's.
  */
 const storeShim = "+from tracemantle.history.history_store import *";
 const diff = [

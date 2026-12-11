@@ -36,9 +36,8 @@ describe("the output the no-progress rule compares", () => {
     expect(same("\u001b[32m✓\u001b[39m half", "✓ half")).toBe(true);
   });
 
-  // cmp-feature-pubprep (Arm C, rc.9, 2026-11-07): the same `find . -type f | head -100` ran 49
-  // times; each run listed one more output the harness had saved under .swarm/outputs, so no two
-  // results compared equal and the repeat stop never came.
+  // A repeated `find . -type f | head -100` lists one more output the harness saved under
+  // .swarm/outputs on each run, so no two results compare equal and the repeat stop never comes.
   it("leaves out the harness's own files under .swarm/", () => {
     const listing = (...saved: string[]) =>
       ["./LICENSE", "./src/cli.ts", ...saved.map((one) => `./.swarm/outputs/${one}.txt`)].join(

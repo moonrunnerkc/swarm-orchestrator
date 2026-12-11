@@ -46,8 +46,8 @@ const crashWords = /\b(?:rais|throw|crash|exception|error|traceback)/i;
  * Why a fix's check fails at the base for no reason the fix removes: the code raised before any
  * assertion ran (a check that builds its inputs wrongly fails on every tree), and the wording
  * names no crash for the fix to remove. Null where it fails on an assertion, as it should.
- * tracemantle (2026-11-05 replay): a check built ParsedSkill without its frontmatter, and every
- * correct fix would have raised the same AttributeError.
+ * A check that builds an object without a field the code reads raises the same AttributeError
+ * under every correct fix.
  */
 export function raisedNotAsserted(output: string, task: string): string | null {
   if (assertion.test(output)) return null;
@@ -63,9 +63,9 @@ const undefinedName =
 
 /**
  * A name the check uses and never defines or imports, which the task does not name either: it
- * fails at the base on its own bug, and on every tree after. pubprep (2026-11-05, the sealed-set
- * run): the check called vitest's beforeEach without importing it, where the project does not
- * turn vitest's globals on, and every turn of the run failed on that line.
+ * fails at the base on its own bug, and on every tree after. A check that calls vitest's
+ * beforeEach without importing it, where the project does not turn vitest's globals on, fails
+ * on that line every turn.
  */
 export function ownUndefinedName(output: string, task: string): string | null {
   for (const match of output.matchAll(undefinedName)) {
@@ -80,9 +80,9 @@ const errorLine = /\b([A-Z]\w*(?:Error|Exception))(?: \[\w+\])?: ([^\n]*)/g;
 /**
  * The first error at the base that is neither an assertion's nor about anything the task names:
  * the check's own misuse of its runner or its inputs, which fails every tree alike. A feature's
- * check may fail on a name the base lacks ("parseArgs(...).reviewers is undefined"); pubprep
- * (2026-11-05 trial) passed a predicate to vitest's toThrow, which raised "Cannot read properties
- * of undefined (reading 'constructor')" on the reference patch and every other.
+ * check may fail on a name the base lacks ("parseArgs(...).reviewers is undefined"), but a
+ * predicate passed to vitest's toThrow raises "Cannot read properties of undefined (reading
+ * 'constructor')" on a correct patch and every other.
  */
 export function foreignError(output: string, task: string): string | null {
   for (const match of output.matchAll(errorLine)) {
@@ -104,24 +104,24 @@ const stringMatcherToThrow =
 /**
  * A matcher misuse visible in the check's source: vitest and jest compare an asymmetric string
  * matcher given to toThrow with the thrown error object, not its message, so it never matches.
- * pubprep (2026-11-05 trial 8): three error cases written so failed the reference patch and every
- * other, while at the base their failure was an assertion's like any sound case's.
+ * Cases written so fail a correct patch and every other, while at the base their failure is an
+ * assertion's like any sound case's.
  */
 export function misusedMatcher(content: string): string | null {
   const found = stringMatcherToThrow.exec(content);
   if (found !== null)
     return `it passes expect.${found[1]} to toThrow, which compares it with the error object and not its message, so it fails on every tree; give toThrow a regular expression or a string`;
   // vitest hoists vi.mock to the top of the file wherever it is written, and from vitest 5 refuses
-  // one inside a block: claimcheck's upgrade check (rc.13) loaded under vitest 4 at the base and
-  // failed to load under the vitest 5 the task asks for.
+  // one inside a block: such a check loads under vitest 4 at the base and fails to load under
+  // the vitest 5 an upgrade asks for.
   if (/^[ \t]+vi\.mock\(/m.test(content))
     return "it calls vi.mock inside a block, which vitest hoists to the top of the file anyway and its newer versions refuse; call vi.mock at the top level and set each case's behavior with mockImplementation";
   return null;
 }
 
 /**
- * A function the check defines itself whose own throw is what fails at the base: the invoice example's drafts (2026-11-26) called a `handleDownloadInvoice` they declared
- * at the foot of the file to throw "Not implemented", which no change to the repository reaches.
+ * A function the check defines itself whose own throw is what fails at the base: a handler it
+ * declares to throw "Not implemented" is one no change to the repository reaches.
  */
 function ownPlaceholder(output: string, path: string, content: string): string | null {
   const file = basename(path).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -140,9 +140,9 @@ function ownPlaceholder(output: string, path: string, content: string): string |
 /**
  * A case the author names as a control: existing behavior driven through the same setup as the
  * task's cases, which must pass at the base. One that fails there shows the setup never reaches
- * the code, which no base failure of the task's own cases can show: pubprep (2026-11-05, rc.10 and
- * rc.12) drove main() from a dirty tree and from /tmp, and main() refused before the work, while
- * at the base the same cases failed on the task's own "Unknown flag: --reviewers".
+ * the code, which no base failure of the task's own cases can show: a main() driven from a dirty
+ * tree or from /tmp refuses before the work, while at the base the same cases fail on the task's
+ * own "Unknown flag".
  */
 const controlCase = /^control\b|^test_control_/i;
 
@@ -218,8 +218,8 @@ export async function runAtBase(
       output,
     };
   // A fix and an upgrade change code the base already runs: their checks fail there on an assertion.
-  // claimcheck's upgrade (2026-11-05, rc.13): every case raised "toolchain node_modules not found",
-  // a wrong argument of its own, and was accepted since the message names vitest.
+  // A case that raises on a wrong argument of its own is not accepted because its message
+  // happens to name the package the task upgrades.
   const crashed = kind === "fix" || kind === "upgrade" ? raisedNotAsserted(plain, task) : null;
   if (crashed !== null)
     return {

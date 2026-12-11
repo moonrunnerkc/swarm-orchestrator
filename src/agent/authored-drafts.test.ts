@@ -72,8 +72,8 @@ async function drafted(files: string, task: string, replies: readonly string[]) 
 const invoiceTask =
   "Add GET /invoices/:id/download, which returns the invoice as JSON (its number, totalCents and lines) to the authenticated user who owns it.";
 
-// gemma4:31b's first draft for the invoice example, as session 20261126T224019-598270 recorded
-// it, cut to the cases that matter: a field the data lacks, and a placeholder of its own.
+// A model's first draft for the invoice task, cut to the cases that matter: a field the data
+// lacks, and a placeholder of its own.
 const recordedDraft = `import assert from "node:assert/strict";
 import { test } from "node:test";
 import { users, invoices } from "../src/data.ts";
@@ -158,7 +158,7 @@ describe("a drafted check for the invoice example", () => {
     expect(authored.test?.atBase).toMatch(/404 !== 200/);
   });
 
-  // The repair task's draft (session 20261126T224147-81d38b) loaded its modules with require.
+  // A draft that loads its modules with require, in a package that is an ES module.
   it("says a require in an ES module is the draft's own fault, and how the package loads code", async () => {
     const common = `const assert = require("node:assert/strict");\nconst { test } = require("node:test");\ntest("x", () => { assert.equal(1, 2); });\n`;
     const { authored } = await drafted(invoiceExample, invoiceTask, [

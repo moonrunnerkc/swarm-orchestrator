@@ -55,9 +55,8 @@ describe("reading a reply", () => {
 });
 
 describe("reading an edit or write block", () => {
-  // qwen3.6:35b-a3b read the forms' placeholder `path/to/file` as a field name and wrote
-  // ```edit path=src/adversarial/fs-walk.ts in both of its dossier runs (sessions
-  // 20261104T141857-20e7e3 and the 16.0.4 candidate's check); the forms show a file as it is named.
+  // A model can read a placeholder such as `path/to/file` as a field name and write
+  // ```edit path=src/adversarial/fs-walk.ts; the forms show a file as it is named.
   it("shows each block's fence line with a file name, not a placeholder a model reads as a field", () => {
     expect(systemPrompt).toContain("```edit src/app.ts\n");
     expect(systemPrompt).toContain("```write src/app.ts\n");
@@ -102,9 +101,9 @@ describe("reading an edit or write block", () => {
     });
   });
 
-  // fix-tracemantle-c4dc276c4 (Arm B, rc.8, 2026-11-07): the model sent two edit blocks for its
-  // own test file in one reply, four replies running, each refused for two blocks; the run ended
-  // as unusable replies. One file's edit blocks are one edit: its pairs, in the order sent.
+  // A model may send two edit blocks for one file in one reply. Refused for two blocks each
+  // time, the run would end as unusable replies. One file's edit blocks are one edit: its pairs,
+  // in the order sent.
   it("reads edit blocks for one file as one edit, their pairs in order", () => {
     const pair = (search: string, replace: string) =>
       `\`\`\`edit t.py\n<<<<<<< SEARCH\n${search}\n=======\n${replace}\n>>>>>>> REPLACE\n\`\`\``;
@@ -131,9 +130,8 @@ describe("reading an edit or write block", () => {
     });
   });
 
-  // t6 (Arm B, 2026-11-06): told one more quiet turn ended the run, gemma4:31b sent its fix as an
-  // edit block after a bash block of comments alone; the reply was refused for two blocks, and the
-  // run stopped with the fix unsent.
+  // A model may send its fix as an edit block after a bash block of comments alone; refused for
+  // two blocks, the run can stop with the fix unsent.
   it("reads a bash block of comments alone beside another block as prose", () => {
     const notes = "# First, fix the internal import\n\n# It was: x";
     expect(parseReply(`${bash(notes)}\n\n${edit}`)).toMatchObject({ kind: "edit" });
@@ -218,9 +216,8 @@ describe("the notice that the time is running out", () => {
   });
 });
 
-// qwen3.6:35b-a3b on the 2026-11-04 upgrade (session 20261105T084220-e754a6, steps 44 to 48):
-// the marker as a fence of its own, alone or after a requirements block, read as no reply form
-// four times, and the run ended as unusable replies with the change done.
+// The marker as a fence of its own, alone or after a requirements block, must not read as no
+// reply form, or the run ends as unusable replies with the change done.
 describe("the completion marker written as a fence", () => {
   it("reads it as the marker, alone or after a requirements block", () => {
     expect(parseReply("```SWARM_TASK_COMPLETE\n```")).toEqual({ kind: "complete" });

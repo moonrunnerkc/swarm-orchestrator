@@ -10,9 +10,9 @@ const wrong = write("half.mjs", "export const half = (n) => n * 3;");
 const fix = write("half.mjs", "export const half = (n) => n / 2;");
 
 describe("the harness runs the checks, not the model", () => {
-  // t6 and h2 (2026-11-03): one edit to the source, no test run, then the same reads until the
-  // read-loop stop, 25 and 18 turns in. Here the checks run after the edit, and the third turn
-  // that changes nothing ends the run naming the requirement still failing.
+  // A model can edit the source once, run no test, then repeat the same reads until the
+  // read-loop stop. Here the checks run after the edit, and the third turn that changes nothing
+  // ends the run naming the requirement still failing.
   it("ends a run that edits once and then only reads, naming the failing requirement", async () => {
     const model = scripted([
       wrong,
@@ -36,14 +36,14 @@ describe("the harness runs the checks, not the model", () => {
     );
     expect(model.seen[5]?.at(-1)?.content).toContain("2 more such turns end the run.");
     expect(model.seen[6]?.at(-1)?.content).not.toContain("Your last 4 turns");
-    // In the check's own words, not a guess at what to change (claimcheck, rc.7 sealed-set run).
+    // In the check's own words, not a guess at what to change.
     expect(model.seen[5]?.at(-1)?.content).toContain("R1 still fails: its authored test fails:");
     expect(ran.report.resources.harnessChecks).toBeGreaterThan(0);
     expect(ran.report.resources.modelTestCommands).toBe(0);
   });
 
-  // claimcheck (2026-11-05, rc.13): the model read the authored test's path three times and was
-  // told only that no such file exists.
+  // A model that reads the authored test's path is told why it is not in the tree, not just
+  // that there is no such file.
   it("says what an authored check's path is when the model reads it", async () => {
     const model = scripted([wrong, bash("cat test/half.swarm-r1.test.mjs"), fix]);
     const ran = await (await fixture()).run(model, { maxSteps: 20 });
@@ -53,8 +53,8 @@ describe("the harness runs the checks, not the model", () => {
     );
   });
 
-  // pubprep and ironroot (2026-11-25, gemma4:31b): three edits in a row whose SEARCH part did not
-  // match ended the runs at their ninth and sixth turn, with the next attempt never made.
+  // Three edits in a row whose SEARCH part does not match must not end the run with the next
+  // attempt never made.
   it("does not count an edit that did not apply as a turn spent on nothing", async () => {
     const missed = (text: string) =>
       `\`\`\`edit half.mjs\n<<<<<<< SEARCH\n${text}\n=======\nexport const half = (n) => n / 2;\n>>>>>>> REPLACE\n\`\`\``;
@@ -91,8 +91,8 @@ describe("the harness runs the checks, not the model", () => {
     expect(failureLine(detail)).toBe("its authored test fails: × reports test-removed");
   });
 
-  // depose (replayed 2026-11-05): the author wrote nothing usable, and the stop said only "the
-  // task still fails", though nothing had measured it.
+  // Where the author writes nothing usable, a stop that says only "the task still fails" claims
+  // what nothing measured.
   it("says R1 had no independent check when a run with none stops for no progress", async () => {
     const model = scripted(
       [
@@ -123,8 +123,8 @@ describe("the harness runs the checks, not the model", () => {
     expect(ran.report.resources.turnsByRequirement).toEqual({ R1: 2 });
   });
 
-  // The refactor task on 2026-11-25: one reply ran past the request's 900 s limit, the same
-  // request went out twice more for the same wait, and the run ended on a "dropped connection".
+  // A reply that runs past the request's 900 s limit is not asked for again by the same request
+  // for the same wait, which would end the run on a "dropped connection".
   it("asks for a shorter reply when one outlasts the request's limit, and carries on", async () => {
     const model = scripted([{ content: "", overranMs: 900_000 }, fix, bash("echo never sent")]);
     const ran = await (await fixture()).run(model, { maxSteps: 20 });
@@ -150,9 +150,9 @@ describe("the harness runs the checks, not the model", () => {
   });
 });
 
-// cmp-feature-pubprep (Arm C, rc.10, 2026-11-07): at a 32k context the model read the same six
-// files in a cycle from step 9 to step 60 and never edited. No turn repeated the one before it,
-// so the repeat stop never fired, and the quiet stop starts at the first change.
+// At a small context a model can read the same files in a cycle and never edit. No turn repeats
+// the one before it, so the repeat stop never fires, and the quiet stop starts at the first
+// change.
 describe("rereading before the first change", () => {
   const cycle = [bash("cat half.mjs"), bash("cat test/half.test.mjs"), bash("ls")];
 
@@ -202,10 +202,9 @@ describe("reading the wording and the diff", () => {
 });
 
 describe("a failing check in one line", () => {
-  // ironroot (Arm B, 2026-11-06): pytest's summary was followed by a pytest-asyncio deprecation
-  // warning, the last 1,800 bytes held only the warning and two assertion reprs, so the model never
-  // read "falsification.py still defines _falsify_chain_seq_monotonic", and the stop named the
-  // warning, whose "unexpected" read as "expected".
+  // pytest's summary can be followed by a plugin's deprecation warning. The last 1,800 bytes
+  // then hold only the warning and two assertion reprs, the model never reads which claim still
+  // fails, and a stop would name the warning, whose "unexpected" reads as "expected".
   it("keeps the runner's failure summary in what the model reads, whatever follows it", async () => {
     const output = await readFile(
       join(import.meta.dirname, "fixtures", "ironroot-held-out-2026-11-06.txt"),
@@ -221,10 +220,10 @@ describe("a failing check in one line", () => {
     );
   });
 
-  // t6 (Arm B, rc.4, 2026-11-07): a re-export shim dropped a private name, 8 test modules failed
-  // to collect and 72 tests failed downstream. The one line saying why, "cannot import name
-  // '_entry_from_dict'", sat under a collection error; three FAILED lines and the tail filled
-  // the excerpt, and the model read only symptoms until the quiet stop.
+  // A re-export shim that drops a private name makes test modules fail to collect and many tests
+  // fail downstream. The one line saying why, "cannot import name '_entry_from_dict'", sits
+  // under a collection error; FAILED lines and the tail alone would fill the excerpt with
+  // symptoms.
   it("keeps the error a collection failure printed, which no summary line states", async () => {
     const output = await readFile(
       join(import.meta.dirname, "fixtures", "t6-collection-errors-2026-11-07.txt"),
@@ -248,8 +247,8 @@ describe("a failing check in one line", () => {
   });
 });
 
-// ironroot (2026-11-05, sealed-set run): the stop named "builtin_claims.py defines ...: holds",
-// a claim that held, because the failing ones came after it in the check's detail.
+// A stop that names the first claim in the check's detail names one that holds wherever the
+// failing ones come after it.
 describe("a refactor's claims after a change", () => {
   it("lists the failing claims first, so a stop names one that fails", async () => {
     // Both fail at the base; the copy makes the first hold and leaves the second failing.

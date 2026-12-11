@@ -12,8 +12,8 @@ afterEach(() => {
   else process.env.OLLAMA_HOST = saved;
 });
 
-// Rapid-MLX served qwen3.8:27b on this machine and `auto` never looked at it: an endpoint was
-// used only when named, and then alone. Under auto it is one more candidate, probed and ranked.
+// A configured endpoint is not used only when named, and then alone: under auto it is one more
+// candidate, probed and ranked.
 describe("auto with an OpenAI-compatible endpoint configured", () => {
   it("considers the endpoint's model, probed like any other, where Ollama is not answering", async () => {
     const stub = await startStubModel({ replies: [ready] });

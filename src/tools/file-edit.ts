@@ -3,8 +3,8 @@ import { dirname } from "node:path";
 
 /**
  * A change to one file's text, written by the model as a block rather than a shell command: the
- * whole file, or exact replacements in it. Added after BSD `sed -i` failed every in-place edit
- * two macOS runs tried (2026-11-03); a block means the same thing on every platform.
+ * whole file, or exact replacements in it. BSD `sed -i` reads its arguments differently from
+ * GNU's and fails in-place edits on macOS; a block means the same thing on every platform.
  */
 export type FileEdit =
   | { readonly mode: "write"; readonly path: string; readonly content: string }
@@ -127,8 +127,8 @@ export function applyReplacements(
 /**
  * The file's lines nearest a SEARCH part that matched nothing: the run of as many lines, as
  * numbered in the file, that shares the most lines with it (whitespace at their ends aside).
- * pubprep (2026-11-04) sent the same unmatched SEARCH eight times to a refusal that said only to
- * copy the lines exactly; this says what the lines are.
+ * A refusal that says only to copy the lines exactly gets the same SEARCH sent again; this says
+ * what the lines are.
  */
 export function closestLines(text: string, search: string): string {
   const file = text.split("\n");
@@ -160,9 +160,9 @@ const longSearch = 40;
 
 /**
  * Where a SEARCH part that matched nothing parts from the file: its first lines aligned with the
- * file where they match longest, then its first line that differs, beside the file's. ironroot
- * (2026-11-05): a 147-line SEARCH was resent three times to a refusal that showed only a window
- * of nearby lines, never which line was wrong. Null where no line of it starts a match.
+ * file where they match longest, then its first line that differs, beside the file's. A window
+ * of nearby lines alone never says which line of a long SEARCH is wrong. Null where no line of
+ * it starts a match.
  */
 export function whereItDiffers(text: string, search: string): string | null {
   const file = text.split("\n");
@@ -185,15 +185,15 @@ export function whereItDiffers(text: string, search: string): string | null {
       ? ` A SEARCH of ${wanted.length} lines is hard to copy exactly: change the block in smaller parts, or write the whole file with a write block.`
       : "";
   // The file's own lines over the span, with room for lines it has between the SEARCH's: one
-  // differing line per refusal took c4dc276c4 (Arm B, rc.7) three edits that never applied.
+  // differing line per refusal costs a refused edit for every line that differs.
   const there = numbered(file, best.at, Math.min(wanted.length + 4, 30));
   return `. Its first ${best.run} line(s) match the file from line ${best.at + 1}; its line ${best.run + 1} reads ${JSON.stringify(mine)}, where the file's line ${best.at + best.run + 1} reads ${theirs === undefined ? "nothing (the file ends)" : JSON.stringify(theirs)}${spacing}.${advice} The file's lines there, numbered as in the file:\n${there}\n`;
 }
 
 /**
  * Where no line of a SEARCH starts a match, the file's line that begins most like its first: a
- * model that splits a long line the file keeps whole (ironroot, 2026-11-05: a signature the file
- * has on one line, sent over three) is shown the line as the file has it.
+ * model that splits a long line the file keeps whole (a signature the file has on one line,
+ * sent over three) is shown the line as the file has it.
  */
 function startsLike(file: readonly string[], wanted: readonly string[]): string | null {
   const first = wanted[0] ?? "";

@@ -231,8 +231,8 @@ describe("swarm run against the stub endpoint", () => {
     });
   });
 
-  // 2026-11-05: the day's development runs moved gemma4:31b under the prior for untried models
-  // in the machine's record, and `auto` then chose a worse model for the measured pass.
+  // Development runs under a named profile must not move a model under the prior for untried
+  // models in the machine's record, or `auto` chooses a worse model for a measured pass.
   it("keeps a run under a named profile out of the machine's default record", async () => {
     const profiles = join(root, "home", "profiles");
     await mkdir(profiles, { recursive: true });

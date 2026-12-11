@@ -35,9 +35,8 @@ describe("a run's turn budget", () => {
     );
   });
 
-  // A slow model's turn outlasted the time reserved for final verification, which then never ran.
-  // claimcheck on Rapid-MLX: after one verification left R1 open, the model repeated a status
-  // command until the run stopped for no progress, its record never corrected.
+  // After one verification leaves R1 open, a model may repeat a status command until the run
+  // stops for no progress, its record never corrected.
   it("points a repeated command back at the verifier's open findings", async () => {
     const unmapped = recordAndComplete([
       { id: "R1", text: "x", kind: "fix", evidence: { tests: [{ name: "no such test" }] } },

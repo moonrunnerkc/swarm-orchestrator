@@ -7,13 +7,13 @@ import { systemPrompt } from "./prompt.ts";
 import { bash, fixture } from "./test-doubles.ts";
 
 /**
- * The in-place edits two macOS runs of 2026-11-03 tried with `sed -i`, which BSD sed reads as a
- * backup suffix, so every one failed and the file never changed. Each turn is the recorded
+ * In-place edits tried with `sed -i` on macOS, where BSD sed reads the next argument as a
+ * backup suffix, so every one fails and the file never changes. Each turn is the recorded
  * command and the edit block that says the same thing.
  */
 const turns = [
   {
-    // dossier, session 20261103T205635-acc4bd, ledger record 28.
+    // A one-line replacement in a TypeScript file.
     recorded: String.raw`sed -i "s/const EXCLUDED_DIRS = new Set(\['node_modules', '\.git', '\.dossier', 'dist', 'out', 'build', 'coverage'\]);/const EXCLUDED_DIRS = new Set(['node_modules', '.git', '.dossier', 'dist', 'out', 'build', 'coverage', '.venv']);/" src/adversarial/fs-walk.ts`,
     edit: [
       "```edit src/adversarial/fs-walk.ts",
@@ -26,7 +26,7 @@ const turns = [
     ].join("\n"),
   },
   {
-    // tracemantle, session 20261103T175257-900062, ledger record 36, its first sed.
+    // A substitution across a Python file.
     recorded:
       "sed -i 's|tracemantle.core.history_io|tracemantle.history.history_io|g' src/tracemantle/history/history_store.py",
     edit: [
@@ -41,7 +41,7 @@ const turns = [
   },
 ];
 
-/** The two files as the commands met them: dossier at 1baa9c6, tracemantle's after the move. */
+/** The two files as the commands met them. */
 const files = {
   "src/adversarial/fs-walk.ts": [
     "import { readdirSync, statSync } from 'fs';",

@@ -5,10 +5,9 @@ import { completionMarker } from "./prompt.ts";
 import { fixture, scripted, write } from "./test-doubles.ts";
 
 /**
- * The agent-side probes of the 2026-10-31 review (docs/plans/2026-10-31-product-recovery.md,
- * section 3 and Appendix A), held to the behavior it requires: a run whose model claims
- * completion without the change is not complete, a correct edit on the last step is judged,
- * and the report never carries a verdict on a tree other than the one delivered.
+ * The agent-side probes, held to the behavior required: a run whose model claims completion
+ * without the change is not complete, a correct edit on the last step is judged, and the
+ * report never carries a verdict on a tree other than the one delivered.
  */
 const statementOf = async (attestation: string | null) =>
   JSON.parse(await readFile(join(attestation ?? "", "..", "statement.json"), "utf8"));
