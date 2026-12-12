@@ -3,11 +3,22 @@
 [![ci](https://github.com/moonrunnerkc/swarm-orchestrator/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/moonrunnerkc/swarm-orchestrator/actions/workflows/ci.yml)
 [![license: ISC](https://img.shields.io/badge/license-ISC-blue)](LICENSE)
 
-Swarm is a coding agent that runs on a local model. Give it an engineering task in a git
-repository: it makes the change in a copy of your tree, checks each requirement with tests the
-coding model did not write, repairs what fails, and hands back a patch with a report of what is
-complete and what is not. [Swarm Verify](https://github.com/moonrunnerkc/swarm-verify), a separate
-package, judges every result.
+Swarm is a coding agent whose results are judged by a verifier it cannot influence.
+[Swarm Verify](https://github.com/moonrunnerkc/swarm-verify), a separate package that uses no
+language model, applies the agent's change to a clean checkout, reruns the project's checks at
+the base and on the change, decides each requirement from what those runs showed, and signs
+what it measured. Nothing the model writes can stand in for that verdict, and a requirement
+with no executed evidence is reported as unverified, never as passed.
+
+`swarm run` is the loop around the verifier. Give it an engineering task in a git repository:
+on a local model it makes the change in a copy of your tree, checks each requirement with tests
+the coding model did not write, repairs what fails, and hands back a patch with the verifier's
+report of what is complete and what is not.
+
+What has been measured, with the hardware, model digests, request settings and the commands to
+run it again, is in [docs/results.md](docs/results.md): the verifier on Impossible-LiveCodeBench,
+the agent beside two other agents on SWE-bench Verified, and the example tasks in this
+repository on two local models.
 
 ## What you need
 
