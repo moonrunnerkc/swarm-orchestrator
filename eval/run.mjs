@@ -38,7 +38,7 @@ import { startStubModel } from "./stub-model.mjs";
  */
 export const evaluationModel = {
   endpoint: process.env.SWARM_EVAL_ENDPOINT ?? "http://localhost:11434/v1",
-  model: process.env.SWARM_EVAL_MODEL ?? "qwen3.6:35b-a3b",
+  model: process.env.SWARM_EVAL_MODEL ?? "qwen4",
   maxSteps: 50,
 };
 
@@ -195,7 +195,12 @@ async function main() {
       ? lists.flatMap(({ suite, tasks }) =>
           tasks.map((task) => ({ suite, task, arms: chosenArms })),
         )
-      : nextUnrun(lists, evaluationRows(), chosenArms, Number(values.next));
+      : nextUnrun(
+          lists,
+          evaluationRows().filter((row) => row.model === model),
+          chosenArms,
+          Number(values.next),
+        );
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   // --into reruns arms inside an earlier run; their earlier rows are kept beside, not deleted.
   const run = values.into ?? `${stamp}${values.smoke ? "-smoke" : ""}${stub ? "-stub" : ""}`;
@@ -225,6 +230,13 @@ async function main() {
     SWARM_EVAL_API_KEY: "local",
     SWARM_EVAL_PACKAGE: join(packDir, packed),
     SWARM_EVAL_ENDPOINT: containerEndpoint(endpoint),
+    // Ollama by its own API, where the model is served by it; see the swarm adapter.
+    ...(stub === null && /:11434\/v1\/?$/.test(endpoint)
+      ? { SWARM_EVAL_OLLAMA_HOST: containerEndpoint(endpoint).replace(/\/v1\/?$/, "") }
+      : {}),
+    ...(process.env.SWARM_EVAL_VERIFIER_PACKAGE === undefined
+      ? {}
+      : { SWARM_EVAL_VERIFIER_PACKAGE: process.env.SWARM_EVAL_VERIFIER_PACKAGE }),
     SWARM_EVAL_MAX_STEPS: values["max-steps"] ?? String(evaluationModel.maxSteps),
     PYTHONPATH: join(root, "eval", "harbor"),
     DOCKER_DEFAULT_PLATFORM: process.env.DOCKER_DEFAULT_PLATFORM ?? "linux/amd64",

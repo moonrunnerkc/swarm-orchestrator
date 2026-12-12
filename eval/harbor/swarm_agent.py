@@ -37,9 +37,15 @@ class SwarmAgent(BaseInstalledAgent):
     async def install(self, environment: BaseEnvironment) -> None:
         await self.ensure_system_dependencies(environment, ("curl", "bash", "git"))
         await environment.upload_file(os.environ["SWARM_EVAL_PACKAGE"], "/tmp/swarm.tgz")
+        packages = "/tmp/swarm.tgz"
+        # A verifier build that is not on the registry yet is installed from its tarball beside it.
+        verifier = os.environ.get("SWARM_EVAL_VERIFIER_PACKAGE")
+        if verifier:
+            await environment.upload_file(verifier, "/tmp/swarm-verify.tgz")
+            packages = "/tmp/swarm-verify.tgz /tmp/swarm.tgz"
         await self.exec_as_agent(
             environment,
-            command=f"set -euo pipefail; {nvm_node_install_snippet(24)} && npm install -g /tmp/swarm.tgz && swarm --version",
+            command=f"set -euo pipefail; {nvm_node_install_snippet(24)} && npm install -g {packages} && swarm --version",
         )
 
     @override
@@ -50,10 +56,21 @@ class SwarmAgent(BaseInstalledAgent):
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
         model = (self.model_name or "").split("/", 1)[-1]
         steps = os.environ.get("SWARM_EVAL_MAX_STEPS", "50")
+        # Ollama is reached through its own API, so the run's request pins and thinking level
+        # apply; any other server through the OpenAI-compatible endpoint.
+        ollama = os.environ.get("SWARM_EVAL_OLLAMA_HOST")
+        server = (
+            f"OLLAMA_HOST={shlex.quote(ollama)} swarm run {shlex.quote(instruction)} "
+            if ollama
+            else f"swarm run {shlex.quote(instruction)} --endpoint {shlex.quote(os.environ['SWARM_EVAL_ENDPOINT'])} "
+        )
+        # The benchmark ends a trial at 50 minutes with nothing delivered, so the run is told 45.
+        # The task container is the boundary and holds the task's own environment: there is no
+        # container daemon inside it, so the run is on its host and uses what is installed.
         command = (
-            f". $HOME/.nvm/nvm.sh >/dev/null 2>&1; {_SNAPSHOT}; "
-            f"swarm run {shlex.quote(instruction)} --endpoint {shlex.quote(os.environ['SWARM_EVAL_ENDPOINT'])} "
-            f"--model {shlex.quote(model)} --approve auto --accept-authored --max-steps {shlex.quote(steps)}; "
+            f". $HOME/.nvm/nvm.sh >/dev/null 2>&1; {_SNAPSHOT}; {server}"
+            f"--model {shlex.quote(model)} --host --linked-dependencies --approve auto --accept-authored "
+            f"--context 65536 --no-record --max-minutes 45 --max-steps {shlex.quote(steps)}; "
             # A budget stop exits nonzero, which is an outcome here rather than a harness error.
             'echo "swarm-exit $?"'
         )

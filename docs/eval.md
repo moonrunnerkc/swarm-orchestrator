@@ -41,7 +41,7 @@ the outcome block the trial printed, and the page counts them beside the benchma
   Docker's buildx plugin must be installed (`brew install docker-buildx`, linked into
   `~/.docker/cli-plugins`).
 - Harbor: `uv tool install harbor`.
-- The model endpoint `evaluationModel` in eval/run.mjs names, here Ollama serving `qwen3.6:35b-a3b`. One model
+- The model endpoint `evaluationModel` in eval/run.mjs names, here Ollama serving `qwen4` (`SWARM_EVAL_MODEL` names another). One model
   at a time: the trials run one after another, never in parallel.
 
 ## Tamper evaluation
