@@ -35,6 +35,11 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
 - **A model that declares a `minimal` thinking level is asked for it.** With thinking off such
   a model still reasoned, unseen, and turns came back empty; its reasoning is now read and
   recorded. Other models keep thinking off.
+- **A test that fails only among fewer files is not reported as broken.** The per-turn check
+  runs the tests a change reaches and compares them with the whole suite's run at the base. A
+  test whose result depends on what runs beside it failed there whatever the change did, and
+  the model was told its change broke it. A failure the narrower run shows is now confirmed by
+  one run of the whole suite, the base's own command, before it is reported.
 - **A reply Ollama took for a tool call is still read.** Ollama takes a model's native tool
   call out of the reply even when the request offers no tool, so the turn arrived empty, and a
   call it could not parse failed the turn and ended the run. A call that carries one shell

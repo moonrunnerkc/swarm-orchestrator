@@ -31,24 +31,9 @@ import type { RequirementRecord } from "./requirement-record.ts";
 import type { TestConventions } from "./test-conventions.ts";
 import { failingKept, runUserCheck, type UserCheck } from "./user-checks.ts";
 
-/** What the harness measured for one requirement on the tree as it stands. */
-export interface RequirementCheck {
-  readonly requirement: string;
-  /** passing: every independent check of it holds. none: it has no independent check here. */
-  readonly status: "passing" | "failing" | "none";
-  /** What failed, bounded, or what passed. */
-  readonly detail: string;
-  readonly evidence: string | null;
-}
+export type { RegressionCheck, RequirementCheck } from "./check-results.ts";
 
-export interface RegressionCheck {
-  /** The whole declared suite, or the tests the change reaches through their imports. */
-  readonly scope: "suite" | "affected";
-  /** Tests (or checks, where no report was read) that held at the base and do not now. */
-  readonly newFailures: readonly string[];
-  readonly detail: string;
-  readonly evidence: string | null;
-}
+import type { RegressionCheck, RequirementCheck } from "./check-results.ts";
 
 /**
  * The checks the harness runs on the working tree between the model's turns: each requirement's
@@ -77,6 +62,9 @@ export function createTurnChecks(input: {
   let suiteRuns = 0;
   /** Tests newly failing as last read, each with the files that run it again. */
   let known = new Map<string, readonly string[]>();
+  /** Failures the base's own command confirmed, and those it did not: see `affected`. */
+  const confirmed = new Set<string>();
+  const unstable = new Set<string>();
   const user = input.user ?? [];
   const withheld = [
     ...input.authored.map((one) => one.path),
@@ -188,15 +176,15 @@ export function createTurnChecks(input: {
     },
 
     /** The whole declared suite now, against the base: what newly fails. */
-    async suite(): Promise<RegressionCheck> {
+    async suite(confirming: readonly string[] = []): Promise<RegressionCheck> {
       const newFailures: string[] = [];
       const added: string[] = [];
       const files = new Map<string, readonly string[]>();
-      suiteRuns += 1;
+      if (confirming.length === 0) suiteRuns += 1;
       let output = "";
       let evidence: string | null = null;
       for (const [at, check] of suite.entries()) {
-        const { ran, report } = await measure(check, "suite");
+        const { ran, report } = await measure(check, confirming.length === 0 ? "suite" : "confirm");
         evidence = evidenceRef(ran.record);
         const before = base[at] ?? null;
         if (report !== null && typeof before === "object" && before !== null) {
@@ -213,6 +201,8 @@ export function createTurnChecks(input: {
       known = new Map(
         newFailures.flatMap((id) => (files.has(id) ? [[id, files.get(id) ?? []]] : [])),
       );
+      for (const id of confirming) if (!newFailures.includes(id)) unstable.add(id);
+      for (const id of newFailures) confirmed.add(id);
       newFailures.push(...(await keptFailures()));
       const none = `the declared tests show no new failure (${suite.map((one) => one.name).join(", ") || "none declared"})`;
       return {
@@ -253,10 +243,15 @@ export function createTurnChecks(input: {
           "affected",
         );
         for (const [id, entry] of ids(files)) {
+          if (unstable.has(id)) continue;
           const now = report === null ? (ran.exitCode === 0 ? "pass" : "fail") : report[id]?.status;
           if (now === "pass") known.delete(id);
           else known.set(id, [testPathOf(entry.file ?? "")]);
         }
+        // A test can pass in the whole suite and fail among fewer files, whatever the change
+        // does. One this narrower run fails is held new only once the base's command fails it.
+        const unheard = [...known.keys()].filter((id) => !confirmed.has(id));
+        if (unheard.length > 0) return this.suite(unheard);
         const newFailures = [...known.keys(), ...(await keptFailures())];
         const output = ran.exitCode === 0 ? "" : excerpt(ran.output, 1200);
         const none = `the tests your change reaches show no new failure (${files.length} file${files.length === 1 ? "" : "s"})`;

@@ -57,6 +57,30 @@ describe("the declared suite runs whole only where a completion is at stake", ()
     expect(ran.report.resources.suiteRuns).toBe(whole.length);
   });
 
+  // A test whose result depends on what ran beside it passes in the whole suite and fails among
+  // the few files a change reaches. Told of it, a model chases a failure its change did not make.
+  it("does not report a test that fails only in the narrower run, once the whole suite passes it", async () => {
+    const marker = `join(tmpdir(), "swarm-order-" + createHash("sha256").update(process.cwd()).digest("hex"))`;
+    const imports = `import { createHash } from "node:crypto";\nimport { existsSync, rmSync, writeFileSync } from "node:fs";\nimport { tmpdir } from "node:os";\nimport { join } from "node:path";\nimport { test } from "node:test";\nimport assert from "node:assert/strict";\n`;
+    const files = {
+      ...modules,
+      // Leaves a marker the other test needs: present in a whole run, absent in a narrower one.
+      "test/third.test.mjs": `${imports}import { third } from "../third.mjs";\nwriteFileSync(${marker}, "");\ntest("third holds", () => assert.equal(third(9), 3));\n`,
+      "test/order.test.mjs": `${imports}import { twice } from "../twice.mjs";\ntest("order holds", async () => {\n  const file = ${marker};\n  for (let at = 0; at < 30 && !existsSync(file); at += 1) await new Promise((r) => setTimeout(r, 100));\n  const there = existsSync(file);\n  rmSync(file, { force: true });\n  assert.ok(there && twice(1) === 2);\n});\n`,
+    };
+    const add = bash(
+      "cat > half.mjs <<'EOF'\nexport const half = (n) => n / 2;\nEOF\necho '// doubled' >> twice.mjs",
+    );
+    const model = scripted([add]);
+    const ran = await (await fixture(files)).run(model, { maxSteps: 6 });
+
+    expect(ran.report.state).toBe("complete");
+    const purposes = await harnessCheckPurposes(ran.sessionDirectory);
+    expect(purposes.some((one) => one.startsWith("confirm: "))).toBe(true);
+    const told = model.seen.flatMap((messages) => messages.map((one) => one.content)).join("\n");
+    expect(told).not.toMatch(/newly failing/);
+  });
+
   // R1's claims can hold while the change breaks tests that passed at the base; a stop that says
   // only that 3 turns changed nothing hides the regression.
   it("names the regression where a stop leaves every requirement passing", async () => {
