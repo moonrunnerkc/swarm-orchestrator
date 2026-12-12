@@ -80,6 +80,8 @@ the run's first evidence record holds them with the digest of the weights (`mode
 is streamed and ended where its first block closes and another opens: one block is one turn,
 and the result says so when more was sent. A model that declares a `minimal` thinking level is
 asked for it and its reasoning is recorded beside the reply; any other model has thinking off.
+A native tool call the runtime takes out of a reply is read as the reply, and a turn that was
+generated but arrived empty is sent once more at the `low` level where the model declares it.
 
 A command-line option wins over the file. The file is committed with the repository, so it
 cannot choose what only you may: approval of commands (`--approve`), the server a key is sent to

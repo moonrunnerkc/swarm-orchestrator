@@ -2,7 +2,7 @@ import { type ModelClient, openAiCompatible } from "../agent/model.ts";
 import { capacityAdvice, eligibility } from "./capacity.ts";
 import { endpointCandidate, endpointModels, single } from "./endpoint.ts";
 import { type InstalledModel, listOllama, ollamaBase, ollamaVersion } from "./ollama.ts";
-import { ollamaChat, thinkingFor } from "./ollama-chat.ts";
+import { ollamaChat, thinkingAgainFor, thinkingFor } from "./ollama-chat.ts";
 import { probeModel } from "./probe.ts";
 import {
   cachedProbe,
@@ -182,6 +182,7 @@ export async function resolveModel(input: ResolveInput): Promise<ResolvedModel> 
       digest: model.digest,
       contextTokens: input.contextTokens,
       think: thinkingFor(model.thinking),
+      ...thinkingAgainFor(model.thinking),
     });
   if (input.model !== "auto") {
     const named = installed.find(
@@ -218,6 +219,7 @@ export async function resolveModel(input: ResolveInput): Promise<ResolvedModel> 
       model: model.name,
       contextTokens: input.contextTokens,
       think: thinkingFor(model.thinking),
+      ...thinkingAgainFor(model.thinking),
       keepAlive: "0",
     });
   // Strongest first, until a ready model is found and every one left is smaller with no better

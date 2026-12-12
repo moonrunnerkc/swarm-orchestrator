@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-  type Message,
   type ModelClient,
   ModelError,
   nodePost,
@@ -21,8 +20,26 @@ const sampling = { temperature: 0, top_p: 1, seed: 0 } as const;
 export const thinkingFor = (declared: readonly (string | boolean)[] | undefined): string | false =>
   declared?.includes("minimal") === true ? "minimal" : false;
 
+/** The level above `minimal`, for a turn whose reply the runtime dropped at it. */
+export const thinkingAgainFor = (
+  declared: readonly (string | boolean)[] | undefined,
+): { readonly thinkAgain?: string } =>
+  declared?.includes("minimal") === true && declared.includes("low") ? { thinkAgain: "low" } : {};
+
 const chunkSchema = z.object({
-  message: z.object({ content: z.string().optional(), thinking: z.string().optional() }).optional(),
+  message: z
+    .object({
+      content: z.string().optional(),
+      thinking: z.string().optional(),
+      tool_calls: z
+        .array(
+          z.object({
+            function: z.object({ name: z.string(), arguments: z.record(z.string(), z.unknown()) }),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
   error: z.string().optional(),
   done_reason: z.string().optional(),
   prompt_eval_count: z.number().optional(),
@@ -32,15 +49,32 @@ const chunkSchema = z.object({
   prompt_eval_duration: z.number().optional(),
 });
 type Chunk = z.infer<typeof chunkSchema>;
+type Call = NonNullable<NonNullable<Chunk["message"]>["tool_calls"]>[number];
+
+/**
+ * A native tool call as the text the reply forms are read from. The runtime takes a call out of
+ * the reply's text even where no tool was offered, so the turn would otherwise read as empty. A
+ * call that carries one shell command is that command's bash block; any other is shown as it
+ * was made, which follows no reply form, so the model is told the forms and sees what it sent.
+ */
+function callText(call: Call): string {
+  const { name, arguments: given } = call.function;
+  const command = given.command ?? given.cmd;
+  return typeof command === "string" && Object.keys(given).length === 1
+    ? `\`\`\`bash\n${command}\n\`\`\``
+    : `${name} ${JSON.stringify(given)}`;
+}
 
 /** A streamed reply so far: its text, its reasoning, and the last whole line, which ends it. */
 function readStream(text: string): {
   readonly content: string;
   readonly thinking: string;
+  readonly calls: readonly Call[];
   readonly last: Chunk | null;
 } {
   let content = "";
   let thinking = "";
+  const calls: Call[] = [];
   let last: Chunk | null = null;
   for (const line of text.split("\n")) {
     let json: unknown;
@@ -55,8 +89,9 @@ function readStream(text: string): {
     last = chunk.data;
     content += chunk.data.message?.content ?? "";
     thinking += chunk.data.message?.thinking ?? "";
+    calls.push(...(chunk.data.message?.tool_calls ?? []));
   }
-  return { content, thinking, last };
+  return { content, thinking, calls, last };
 }
 
 const ms = (nanoseconds: number | undefined) =>
@@ -75,6 +110,11 @@ export function ollamaChat(options: {
   readonly digest?: string;
   readonly contextTokens: number;
   readonly think?: string | false;
+  /**
+   * The level a turn is sent at once more when the runtime generated a reply and passed on
+   * none of it, which it does to some replies at a model's lowest level.
+   */
+  readonly thinkAgain?: string;
   /** How long Ollama keeps the model loaded after a turn; "0" unloads it at once. */
   readonly keepAlive?: string;
   readonly post?: Post;
@@ -83,6 +123,110 @@ export function ollamaChat(options: {
   const send = options.post ?? nodePost;
   const url = `${options.base}/api/chat`;
   const think = options.think ?? false;
+  const again = options.thinkAgain;
+  const once: (
+    level: string | false,
+    ...turn: Parameters<ModelClient["complete"]>
+  ) => ReturnType<ModelClient["complete"]> = async (
+    level,
+    messages,
+    { signal, maxTokens, sampled, until, schema },
+  ) => {
+    const body = JSON.stringify({
+      model: options.model,
+      messages,
+      stream: true,
+      think: level,
+      keep_alive: options.keepAlive ?? "10m",
+      ...(schema === undefined ? {} : { format: schema }),
+      options: {
+        ...sampling,
+        num_ctx: options.contextTokens,
+        num_predict: maxTokens,
+        temperature: sampled === true ? sampledTemperature : sampling.temperature,
+      },
+    });
+    let response: { readonly status: number; readonly text: string } | null = null;
+    let retries = 0;
+    let ended = false;
+    // A connection dropped mid-turn is sent again: Ollama may be restarting. One that is gone
+    // refuses the next attempt, which names the step to take.
+    while (response === null) {
+      const limit = options.timeoutMs ?? 900_000;
+      const timeout = AbortSignal.timeout(limit);
+      try {
+        response = await send(url, { "content-type": "application/json" }, body, {
+          signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]),
+          ...(until === undefined
+            ? {}
+            : {
+                enough: (text: string) => {
+                  ended = until(readStream(text).content);
+                  return ended;
+                },
+              }),
+        });
+      } catch (error) {
+        if (signal?.aborted) throw error;
+        if (timeout.aborted) return overrun(limit, retries);
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ECONNREFUSED") {
+          throw new ModelError(
+            `Ollama is not answering at ${options.base}: start it with \`ollama serve\` (or open the Ollama app), then run again`,
+            retries,
+          );
+        }
+        if (retries === 2) {
+          const problem = (error instanceof Error && error.message) || code || String(error);
+          throw new ModelError(
+            `Ollama dropped the connection at ${options.base} (${problem}, three attempts in a row): check that \`ollama serve\` is running and that ${options.model} loads (\`ollama run ${options.model}\`), then run again`,
+            retries,
+          );
+        }
+        retries += 1;
+      }
+    }
+    const read = readStream(response.text);
+    // The runtime could not read the model's output as the tool call it took it for: a reply
+    // in no form, which the model is told, and not a failure of the endpoint.
+    const unread = response.status === 200 && /tool call/i.test(read.last?.error ?? "");
+    if (unread)
+      return {
+        content: `(the runtime could not read this reply: ${read.last?.error})`,
+        inputTokens: null,
+        outputTokens: null,
+        inferenceMs: null,
+        outputMs: null,
+        prefillMs: null,
+        retries,
+        truncated: false,
+      };
+    if (response.status !== 200 || read.last?.error !== undefined)
+      throw new ModelError(
+        `HTTP ${response.status} from ${url}: ${(read.last?.error ?? response.text).slice(0, 300)}`,
+        retries,
+      );
+    if (read.last === null)
+      throw new ModelError(
+        `the reply is not an Ollama chat response: ${response.text.slice(0, 300)}`,
+        retries,
+      );
+    const reasoning = read.thinking.trim();
+    // A turn ended early never reaches the line that carries the runtime's counts.
+    const last = ended ? {} : read.last;
+    const text = read.content.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    return {
+      content: text.length > 0 ? text : read.calls.map(callText).join("\n\n"),
+      ...(reasoning.length > 0 ? { reasoning } : {}),
+      inputTokens: last.prompt_eval_count ?? null,
+      outputTokens: last.eval_count ?? null,
+      inferenceMs: ms(last.total_duration),
+      outputMs: ms(last.eval_duration),
+      prefillMs: ms(last.prompt_eval_duration),
+      retries,
+      truncated: last.done_reason === "length",
+    };
+  };
   return {
     model: options.model,
     pins: {
@@ -90,87 +234,14 @@ export function ollamaChat(options: {
       num_ctx: options.contextTokens,
       ...sampling,
       think,
+      ...(again === undefined ? {} : { thinkAgain: again }),
     },
-    async complete(messages: readonly Message[], { signal, maxTokens, sampled, until, schema }) {
-      const body = JSON.stringify({
-        model: options.model,
-        messages,
-        stream: true,
-        think,
-        keep_alive: options.keepAlive ?? "10m",
-        ...(schema === undefined ? {} : { format: schema }),
-        options: {
-          ...sampling,
-          num_ctx: options.contextTokens,
-          num_predict: maxTokens,
-          temperature: sampled === true ? sampledTemperature : sampling.temperature,
-        },
-      });
-      let response: { readonly status: number; readonly text: string } | null = null;
-      let retries = 0;
-      let ended = false;
-      // A connection dropped mid-turn is sent again: Ollama may be restarting. One that is gone
-      // refuses the next attempt, which names the step to take.
-      while (response === null) {
-        const limit = options.timeoutMs ?? 900_000;
-        const timeout = AbortSignal.timeout(limit);
-        try {
-          response = await send(url, { "content-type": "application/json" }, body, {
-            signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]),
-            ...(until === undefined
-              ? {}
-              : {
-                  enough: (text: string) => {
-                    ended = until(readStream(text).content);
-                    return ended;
-                  },
-                }),
-          });
-        } catch (error) {
-          if (signal?.aborted) throw error;
-          if (timeout.aborted) return overrun(limit, retries);
-          const code = (error as NodeJS.ErrnoException).code;
-          if (code === "ECONNREFUSED") {
-            throw new ModelError(
-              `Ollama is not answering at ${options.base}: start it with \`ollama serve\` (or open the Ollama app), then run again`,
-              retries,
-            );
-          }
-          if (retries === 2) {
-            const problem = (error instanceof Error && error.message) || code || String(error);
-            throw new ModelError(
-              `Ollama dropped the connection at ${options.base} (${problem}, three attempts in a row): check that \`ollama serve\` is running and that ${options.model} loads (\`ollama run ${options.model}\`), then run again`,
-              retries,
-            );
-          }
-          retries += 1;
-        }
-      }
-      const read = readStream(response.text);
-      if (response.status !== 200 || read.last?.error !== undefined)
-        throw new ModelError(
-          `HTTP ${response.status} from ${url}: ${(read.last?.error ?? response.text).slice(0, 300)}`,
-          retries,
-        );
-      if (read.last === null)
-        throw new ModelError(
-          `the reply is not an Ollama chat response: ${response.text.slice(0, 300)}`,
-          retries,
-        );
-      const reasoning = read.thinking.trim();
-      // A turn ended early never reaches the line that carries the runtime's counts.
-      const last = ended ? {} : read.last;
-      return {
-        content: read.content.replace(/<think>[\s\S]*?<\/think>/g, "").trim(),
-        ...(reasoning.length > 0 ? { reasoning } : {}),
-        inputTokens: last.prompt_eval_count ?? null,
-        outputTokens: last.eval_count ?? null,
-        inferenceMs: ms(last.total_duration),
-        outputMs: ms(last.eval_duration),
-        prefillMs: ms(last.prompt_eval_duration),
-        retries,
-        truncated: last.done_reason === "length",
-      };
+    async complete(messages, turn) {
+      const first = await once(think, messages, turn);
+      const swallowed = first.content.length === 0 && (first.outputTokens ?? 0) > 0;
+      if (again === undefined || !swallowed) return first;
+      const second = await once(again, messages, turn);
+      return { ...second, retries: first.retries + second.retries + 1 };
     },
   };
 }

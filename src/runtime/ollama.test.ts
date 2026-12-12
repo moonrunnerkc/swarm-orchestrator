@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "../agent/model.ts";
-import { ollamaChat, thinkingFor } from "./ollama-chat.ts";
+import { ollamaChat, thinkingAgainFor, thinkingFor } from "./ollama-chat.ts";
 
 const turn = { maxTokens: 100 };
 const hangUp = () => Object.assign(new Error("socket hang up"), { code: "ECONNRESET" });
@@ -39,6 +39,58 @@ describe("Ollama's native chat", () => {
     const reply = await chat.complete([{ role: "user", content: "go" }], turn);
     expect(reply).toMatchObject({ content: "```bash\nls\n```", retries: 1 });
     expect(calls()).toBe(2);
+  });
+
+  it("reads a native tool call the runtime took out of the text as the reply", async () => {
+    const called = (name: string, given: Record<string, unknown>) => ({
+      status: 200,
+      text: JSON.stringify({
+        message: { content: "", tool_calls: [{ function: { name, arguments: given } }] },
+        done_reason: "stop",
+      }),
+    });
+    const shell = client([called("bash", { command: "ls -la" })]);
+    expect((await shell.chat.complete([], turn)).content).toBe("```bash\nls -la\n```");
+    // Any other call is shown as made: it follows no reply form, and the model is told so.
+    const other = client([called("write_file", { path: "a.ts", content: "x" })]);
+    expect((await other.chat.complete([], turn)).content).toBe(
+      'write_file {"path":"a.ts","content":"x"}',
+    );
+  });
+
+  it("takes output the runtime could not read as a tool call for a reply in no form, not an endpoint failure", async () => {
+    const error = "invalid Inkling2 tool call: invalid character '}' after top-level value";
+    const { chat } = client([{ status: 200, text: JSON.stringify({ error }) }]);
+    const reply = await chat.complete([], turn);
+    expect(reply.content).toBe(`(the runtime could not read this reply: ${error})`);
+    const failed = client([{ status: 200, text: JSON.stringify({ error: "model not found" }) }]);
+    await expect(failed.chat.complete([], turn)).rejects.toThrow("model not found");
+  });
+
+  it("sends a turn once more, a level up, when the runtime generated a reply and passed on none of it", async () => {
+    const swallowed = {
+      status: 200,
+      text: JSON.stringify({ message: { content: "" }, eval_count: 195, done_reason: "stop" }),
+    };
+    const levels: unknown[] = [];
+    const post: Post = async (_url, _headers, body) => {
+      levels.push(JSON.parse(body).think);
+      return levels.length === 1 ? swallowed : answered;
+    };
+    const base = { base: "http://localhost:11434", model: "q", contextTokens: 8192, post };
+    const chat = ollamaChat({ ...base, think: "minimal", thinkAgain: "low" });
+    expect(await chat.complete([], turn)).toMatchObject({
+      content: "```bash\nls\n```",
+      retries: 1,
+    });
+    expect(levels).toEqual(["minimal", "low"]);
+    expect(chat.pins).toMatchObject({ think: "minimal", thinkAgain: "low" });
+    // A model with no higher level keeps the empty reply, which the loop reads as formless.
+    levels.length = 0;
+    const plain = ollamaChat({ ...base, think: "minimal" });
+    expect((await plain.complete([], turn)).content).toBe("");
+    expect(thinkingAgainFor([false, "minimal", "low"])).toEqual({ thinkAgain: "low" });
+    expect(thinkingAgainFor([false, "low", "high"])).toEqual({});
   });
 
   it("says how to start Ollama when it went away during a turn", async () => {

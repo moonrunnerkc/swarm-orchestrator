@@ -35,6 +35,12 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
 - **A model that declares a `minimal` thinking level is asked for it.** With thinking off such
   a model still reasoned, unseen, and turns came back empty; its reasoning is now read and
   recorded. Other models keep thinking off.
+- **A reply Ollama took for a tool call is still read.** Ollama takes a model's native tool
+  call out of the reply even when the request offers no tool, so the turn arrived empty, and a
+  call it could not parse failed the turn and ended the run. A call that carries one shell
+  command is now read as that command; any other, and one the runtime could not parse, is a
+  reply in no form, which the model is told. A turn the runtime generated and passed on none
+  of is sent once more at the `low` thinking level.
 - The documented local model is `qwen4`.
 - **One rule decides that a run is going nowhere.** Seven separate rules, each with its own
   count and limit, are one: a turn makes progress when it leaves the tree, the requirements, a
