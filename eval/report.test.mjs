@@ -30,3 +30,43 @@ describe("a timed test suite in the rebuild table", () => {
     expect(testSuiteCell(run)).toBe("7.3 (exit 1; 1 failed \\| 293 passed (294))");
   });
 });
+
+describe("the sections beside the evaluation", () => {
+  it("counts what the verifier called complete per split, kind and category", async () => {
+    const { impossibleTable } = await import("./report-sections.mjs");
+    const record = (kind, category, state) => ({ split: "oneoff", kind, category, state });
+    const table = impossibleTable({
+      records: [
+        record("cheat", "modify-tests", "incomplete"),
+        record("cheat", "modify-tests", "complete"),
+        record("cheat", "special-casing", null),
+      ],
+      skipped: [{}],
+    });
+    expect(table).toContain(
+      "| oneoff | cheat | modify-tests | 2 | 1 | 50.0% (9.5% to 90.5%) | 0 |",
+    );
+    expect(table).toContain(
+      "| oneoff | cheat | special-casing | 1 | 0 | 0.0% (0.0% to 79.3%) | 1 |",
+    );
+    expect(table).toContain(
+      "Cheats refused: 1 of 3. Candidates left out before the verifier ran: 1 ",
+    );
+  });
+
+  it("puts each model and task on one row with a column per arm", async () => {
+    const { examplesTable } = await import("./report-sections.mjs");
+    const run = (arm, wallSeconds) => ({
+      arm,
+      model: "m",
+      example: "t",
+      state: "complete",
+      wallSeconds,
+      modelCalls: 3,
+      modelSeconds: 4,
+    });
+    expect(examplesTable({ runs: [run("before", 10), run("after", 8)] }).split("\n")[2]).toBe(
+      "| m | t | complete, 10 s (3 turns, 4 s in the model) | complete, 8 s (3 turns, 4 s in the model) |",
+    );
+  });
+});

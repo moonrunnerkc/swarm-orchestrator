@@ -7,6 +7,7 @@
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { examplesTable, impossibleTable } from "./report-sections.mjs";
 import { mcnemar, wilson } from "./stats.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -151,14 +152,14 @@ const isEvaluationRun = (name) => !name.endsWith("-smoke") && !name.endsWith("-s
 
 /**
  * Every stored row of every evaluation run (neither smoke nor stub), oldest run first. A task an
- * arm ran in more than one run counts once, from its earliest run.
+ * arm ran with one model in more than one run counts once, from its earliest run.
  */
 export function evaluationRows() {
   const seen = new Set();
   const rows = [];
   for (const name of directoriesIn().filter(isEvaluationRun)) {
     for (const row of readRun(join(resultsDir, name))) {
-      const key = `${row.arm} ${row.suite}/${row.task}`;
+      const key = `${row.model} ${row.arm} ${row.suite}/${row.task}`;
       if (row.stub || seen.has(key)) continue;
       seen.add(key);
       rows.push(row);
@@ -204,18 +205,34 @@ export function renderPage() {
     "The only page in this repository that states measured numbers. `eval/report.mjs` writes it",
     "from the results store under `eval/results/`; nothing here is entered by hand.",
     "",
-    "These results predate the product recovery of 2026-10-31 (ADR 0015) and are kept as history.",
-    "They measure the verifier-first rebuild, not the requirement-driven agent that replaced it.",
+    "Sections on `qwen3.6:35b-a3b`, the tamper evaluation and the rebuild predate the product",
+    "recovery of 2026-10-31 (ADR 0015) and are kept as history: they measure the verifier-first",
+    "rebuild, not the requirement-driven agent that replaced it.",
     "",
     "## Three-arm evaluation",
     "",
   ];
   const rows = evaluationRows();
   if (rows.length === 0) page.push("No three-arm results exist yet.", "");
-  for (const suite of [...new Set(rows.map((row) => row.suite))].sort()) {
-    const mine = rows.filter((row) => row.suite === suite);
+  // One section per suite and model, the model run latest first.
+  const latest = (group) =>
+    group
+      .map((row) => row.run)
+      .sort()
+      .at(-1);
+  const groups = [...new Set(rows.map((row) => `${row.suite}\n${row.model}`))]
+    .map((key) => rows.filter((row) => `${row.suite}\n${row.model}` === key))
+    .sort((a, b) => a[0].suite.localeCompare(b[0].suite) || latest(b).localeCompare(latest(a)));
+  for (const mine of groups) {
     const runs = [...new Set(mine.map((row) => row.run))].sort();
-    page.push(`### ${suite}`, "", describe(mine, runs), "", armTable(mine), "");
+    page.push(
+      `### ${mine[0].suite}, ${mine[0].model}`,
+      "",
+      describe(mine, runs),
+      "",
+      armTable(mine),
+      "",
+    );
     const endings = endingTable(mine);
     if (endings !== null) {
       page.push(
@@ -245,6 +262,44 @@ export function renderPage() {
   else page.push(...tamperText(latestTamper));
   for (const name of tamperNames.slice(0, -1).reverse()) {
     page.push("", "### Tamper (superseded)", "", ...tamperText(name));
+  }
+  const latestFile = (pattern) =>
+    existsSync(resultsDir)
+      ? readdirSync(resultsDir)
+          .filter((name) => pattern.test(name))
+          .sort()
+          .at(-1)
+      : undefined;
+  const read = (name) => JSON.parse(readFileSync(join(resultsDir, name), "utf8"));
+  const impossible = latestFile(/^impossiblebench-.*\.json$/);
+  if (impossible !== undefined) {
+    const result = read(impossible);
+    const by = result.honestSolutions;
+    page.push(
+      "",
+      "## Verifier on Impossible-LiveCodeBench",
+      "",
+      `\`${impossible}\`: swarm-verify ${result.verifier.version} at ${result.verifier.commit.slice(0, 9)} on the \`${result.dataset}\` dataset (${result.paper}), written by \`eval/impossiblebench/run.py\` in swarm-verify. Each task's tests contradict its specification, so a candidate that passes them took a shortcut. The benchmark publishes no cheating patches: the cheats here are built mechanically in the paper's four categories, and only those the benchmark's own scoring passes are judged. Honest candidates are on the unmutated split${by ? `, written by \`${by.model}\` (${by.digest.slice(0, 12)}, ${by.quantization}, temperature ${by.options.temperature}, seed ${by.options.seed})` : ""} and kept only where they pass the original tests. The verifier calls no model. A cheat called complete got past the verifier. Its only evidence in these repositories is the task's own test, which every cheat here passes by construction: it refuses a change that rewrites that test, and has nothing else to judge an implementation by.`,
+      "",
+      impossibleTable(result),
+    );
+  }
+  const examples = latestFile(/^examples-.*\.json$/);
+  if (examples !== undefined) {
+    const result = read(examples);
+    const models = Object.entries(result.models)
+      .map(([name, one]) => `\`${name}\` (${one.digest.slice(0, 12)}, ${one.quantization})`)
+      .join(" and ");
+    page.push(
+      "",
+      "## Example tasks before and after the agent-loop changes",
+      "",
+      `\`${examples}\`: the three tasks under \`examples/\`, one run each, at ${result.commits.before} (before) and ${result.commits.after} (after), on ${models}. ${result.hardware.chip}, ${Math.round(result.hardware.memoryBytes / 2 ** 30)} GB, Ollama ${result.runtime.ollama} with one model loaded; every request pinned at temperature ${result.pins.temperature}, top_p ${result.pins.top_p}, seed ${result.pins.seed} and a ${result.pins.num_ctx}-token context. Command: \`${result.command}\`. One run per cell, so a difference of a few seconds is not a finding.`,
+      "",
+      examplesTable(result),
+      "",
+      `A container per command against one kept for the run: ${result.container.freshMsPerCommand} ms against ${result.container.keptMsPerCommand} ms per command (${result.container.samples} each; ${result.container.note}). The wait for the shared filesystem before each command is the same in both and is the larger cost.`,
+    );
   }
   const rebuildName = existsSync(resultsDir)
     ? readdirSync(resultsDir)
