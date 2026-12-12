@@ -1,0 +1,188 @@
+{
+ "written": "2026-12-12T08:36:21.038971+00:00",
+ "hardware": {
+  "chip": "Apple M5 Max",
+  "memoryBytes": 68719476736
+ },
+ "runtime": {
+  "ollama": "0.40.22",
+  "maxLoadedModels": 1
+ },
+ "pins": {
+  "temperature": 0,
+  "top_p": 1,
+  "seed": 0,
+  "num_ctx": 65536
+ },
+ "commits": {
+  "before": "085b22447",
+  "after": "8be017994"
+ },
+ "models": {
+  "qwen4": {
+   "digest": "8669a5d169d3bcf633bb3b7fa6e2cfde3ec41d81468e213e4a1738958d256d91",
+   "quantization": "nvfp4",
+   "parameters": "56.8B",
+   "think": false
+  },
+  "inkling-2-mini:26b-a5b-nvfp4": {
+   "digest": "d183b1321cb57f018c738d2a826d70f575656fbcb7cec67f333d15b0f6a3d178",
+   "quantization": "nvfp4",
+   "parameters": "26.4B",
+   "think": "minimal, low on a dropped turn"
+  }
+ },
+ "command": "swarm run \"$(cat task.txt)\" --model <model> --context 65536 --max-minutes 30 --accept-authored --no-record (invites-api adds --no-security ownership)",
+ "container": {
+  "freshMsPerCommand": 71,
+  "keptMsPerCommand": 25,
+  "samples": 10,
+  "note": "docker run --rm against docker exec of /bin/sh -c true, network closed, colima"
+ },
+ "runs": [
+  {
+   "arm": "before",
+   "model": "qwen4",
+   "example": "invoice-api",
+   "exit": 0,
+   "state": "complete",
+   "stop": "complete",
+   "wallSeconds": 85,
+   "modelCalls": 19,
+   "modelSeconds": 26,
+   "commands": 44
+  },
+  {
+   "arm": "after",
+   "model": "qwen4",
+   "example": "invoice-api",
+   "exit": 0,
+   "state": "complete",
+   "stop": "complete",
+   "wallSeconds": 68,
+   "modelCalls": 14,
+   "modelSeconds": 13,
+   "commands": 36
+  },
+  {
+   "arm": "before",
+   "model": "qwen4",
+   "example": "notes-api",
+   "exit": 0,
+   "state": "complete",
+   "stop": "complete",
+   "wallSeconds": 54,
+   "modelCalls": 13,
+   "modelSeconds": 9,
+   "commands": 36
+  },
+  {
+   "arm": "after",
+   "model": "qwen4",
+   "example": "notes-api",
+   "exit": 0,
+   "state": "complete",
+   "stop": "complete",
+   "wallSeconds": 53,
+   "modelCalls": 12,
+   "modelSeconds": 9,
+   "commands": 34
+  },
+  {
+   "arm": "before",
+   "model": "qwen4",
+   "example": "invites-api",
+   "exit": 0,
+   "state": "complete",
+   "stop": "complete",
+   "wallSeconds": 78,
+   "modelCalls": 14,
+   "modelSeconds": 16,
+   "commands": 40
+  },
+  {
+   "arm": "after",
+   "model": "qwen4",
+   "example": "invites-api",
+   "exit": 0,
+   "state": "complete",
+   "stop": "complete",
+   "wallSeconds": 94,
+   "modelCalls": 17,
+   "modelSeconds": 26,
+   "commands": 50
+  },
+  {
+   "arm": "before",
+   "model": "inkling-2-mini:26b-a5b-nvfp4",
+   "example": "invoice-api",
+   "exit": 1,
+   "state": "incomplete",
+   "stop": "no-progress",
+   "wallSeconds": 318,
+   "modelCalls": 32,
+   "modelSeconds": 258,
+   "commands": 64
+  },
+  {
+   "arm": "after",
+   "model": "inkling-2-mini:26b-a5b-nvfp4",
+   "example": "invoice-api",
+   "exit": 0,
+   "state": "complete",
+   "stop": "complete",
+   "wallSeconds": 58,
+   "modelCalls": 10,
+   "modelSeconds": 8,
+   "commands": 24
+  },
+  {
+   "arm": "before",
+   "model": "inkling-2-mini:26b-a5b-nvfp4",
+   "example": "notes-api",
+   "exit": 0,
+   "state": "complete",
+   "stop": "complete",
+   "wallSeconds": 63,
+   "modelCalls": 10,
+   "modelSeconds": 17,
+   "commands": 24
+  },
+  {
+   "arm": "after",
+   "model": "inkling-2-mini:26b-a5b-nvfp4",
+   "example": "notes-api",
+   "exit": 0,
+   "state": "complete",
+   "stop": "complete",
+   "wallSeconds": 47,
+   "modelCalls": 8,
+   "modelSeconds": 8,
+   "commands": 24
+  },
+  {
+   "arm": "before",
+   "model": "inkling-2-mini:26b-a5b-nvfp4",
+   "example": "invites-api",
+   "exit": 4,
+   "state": "incomplete",
+   "stop": "no-progress",
+   "wallSeconds": 286,
+   "modelCalls": 31,
+   "modelSeconds": 239,
+   "commands": 48
+  },
+  {
+   "arm": "after",
+   "model": "inkling-2-mini:26b-a5b-nvfp4",
+   "example": "invites-api",
+   "exit": 0,
+   "state": "complete",
+   "stop": "complete",
+   "wallSeconds": 75,
+   "modelCalls": 8,
+   "modelSeconds": 10,
+   "commands": 26
+  }
+ ]
+}
