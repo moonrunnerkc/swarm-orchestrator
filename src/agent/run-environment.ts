@@ -31,6 +31,8 @@ export async function runEnvironment(input: {
   readonly home: string;
   readonly childHome: string;
   readonly started: number;
+  /** What the run ends when it ends, however it ends: the executor's kept container. */
+  readonly closing: (() => Promise<void>)[];
 }): Promise<{
   readonly guard: PolicyGuard;
   readonly deadline: number;
@@ -67,6 +69,7 @@ export async function runEnvironment(input: {
       ? `${opened.unavailable.replace(/, or verify on the host.*$/, "")}, or pass --host to run the model's commands and the checks on this machine, which the report states as host, not isolated`
       : null;
   const executor = "unavailable" in opened ? refusingExecutor(opened.unavailable) : opened;
+  if (executor.close !== undefined) input.closing.push(executor.close);
   const python = isolated
     ? null
     : await preparePythonEnvironment({

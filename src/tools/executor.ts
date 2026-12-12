@@ -32,6 +32,8 @@ export interface Executor {
   /** The image and the bounds read back from it; null on the host, which nothing bounds. */
   readonly container: { readonly image: string; readonly resources: ResourceRecord } | null;
   run(command: string, options: RunOptions): Promise<Ran>;
+  /** Ends what the executor keeps running between commands; the host keeps nothing. */
+  close?(): Promise<void>;
 }
 
 /** This machine, as the user: chosen with --host, and reported as not isolated. */
@@ -117,7 +119,8 @@ const copied = (from: string, to: string) =>
   });
 
 /**
- * A container per command, from the verifier's own sandbox: the workspace and a private HOME
+ * One container kept for the run's commands, from the verifier's own sandbox, with a fresh one
+ * for each dependency install: the workspace and a private HOME
  * writable, no network, bounded memory, CPU and processes, and nothing else of this machine. The
  * commands get a copy of the workspace's git directory in place of it, so git works for them and
  * a hook or config they write there is never read by this process's own git. `unavailable` says why there is none; the caller
@@ -146,8 +149,9 @@ export async function containedExecutor(input: {
   if ("unavailable" in worker) return worker;
   return {
     mode: "isolated",
-    statement: `isolated: each command in a container of ${worker.image}, network closed, only the workspace writable`,
+    statement: `isolated: commands in one container of ${worker.image} kept for the run, network closed, only the workspace writable`,
     container: { image: worker.image, resources: worker.resources },
+    close: () => worker.close(),
     run: (command, options) =>
       worker.run(command, {
         timeoutMs: options.timeoutMs,

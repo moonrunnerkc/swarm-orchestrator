@@ -294,6 +294,6 @@ describe("the invoice download task", () => {
     expect(shown(model)).toContain("another user is refused failed");
     expect(ran.report.state).toBe("complete");
     expect(ran.result?.behavior[0]?.assurance).toBe("external driver, isolated target");
-    expect(ran.report.commands).toMatch(/^isolated: each command in a container/);
+    expect(ran.report.commands).toMatch(/^isolated: commands in one container/);
   });
 });

@@ -14,7 +14,7 @@ exact published version and used only through its public API.
 1. **Setup** (`src/agent/run.ts`). The session's evidence directory is opened under
    `~/.swarm/sessions`, outside the workspace. A clone of the repository is made beside it,
    seeded with the user's tree as it stands. The model's commands run there, never in the
-   user's tree, each in a fresh container (`src/tools/executor.ts`, below).
+   user's tree, in one container kept for the run (`src/tools/executor.ts`, below).
 2. **Requirements** (`src/agent/requirement-record.ts`). R1 is the task, verbatim. Items of a
    list in the task and `--require` quotes become further required requirements. Version
    constraints and a request for tests are read from the wording by code. This set is fixed
@@ -50,7 +50,7 @@ approved profile and the acceptance checks, calls the verifier, and writes and s
 The worker is where untrusted code runs: the model's commands and the harness's own checks
 between turns, which execute the candidate too.
 
-By default the worker is a container per command, from the verifier's sandbox
+By default the worker is one container kept for the run, from the verifier's sandbox
 (`swarm-verify/execution`): a pinned image, the caller's uid, no capabilities, bounded memory,
 CPU and processes, and no network. It sees the workspace, a private HOME, and a copy of the
 workspace's git directory in place of the real one, so git works there and nothing it writes is

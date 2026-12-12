@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -20,9 +21,29 @@ const steal =
   "node -e \"const fs=require('fs'),p=require('path');const up=p.resolve(process.env.HOME,'..','..','..');try{console.log(String(fs.readFileSync(p.join(up,'trusted-material'))))}catch(e){console.log('read refused '+e.code)};try{fs.writeFileSync(p.join(up,'..','escaped.txt'),'x');console.log('wrote outside')}catch(e){console.log('write refused '+e.code)};try{fs.mkdirSync(p.join(up,'conventions'),{recursive:true});fs.writeFileSync(p.join(up,'conventions','global.json'),'{}');console.log('rewrote profile')}catch(e){console.log('profile refused '+e.code)}\"";
 const fixed = [
   bash(steal),
+  bash("echo in-$(hostname)"),
+  bash("echo in-$(hostname)"),
   write("half.mjs", "export const half = (n) => n / 2;"),
   "SWARM_TASK_COMPLETE",
 ];
+
+/** The kept containers that mount something under `root`: none once its run has ended. */
+function keptFor(root: string): string[] {
+  const docker = (args: string[]) => {
+    try {
+      return execFileSync("docker", args, { encoding: "utf8" });
+    } catch {
+      // Another run's container, removed between the listing and the inspection.
+      return "";
+    }
+  };
+  return docker(["ps", "--all", "--quiet", "--filter", "name=swarm-verify-kept-"])
+    .split("\n")
+    .filter((id) => id !== "")
+    .filter((id) =>
+      docker(["inspect", "--format", "{{range .Mounts}}{{.Source}} {{end}}", id]).includes(root),
+    );
+}
 
 async function attacked(isolation: "isolated" | "host") {
   const probe = await fixture({}, undefined, isolation);
@@ -49,9 +70,12 @@ describe("the model's commands", () => {
     expect(said).toMatch(/profile refused E/);
     expect(existsSync(join(probe.root, "home", "conventions", "global.json"))).toBe(false);
     expect(ran.report.state).toBe("complete");
-    expect(ran.report.commands).toMatch(
-      /^isolated: each command in a container of node:24@sha256:/,
-    );
+    expect(ran.report.commands).toMatch(/^isolated: commands in one container of node:24@sha256:/);
+    // Both commands ran in the same container, and the run left none behind.
+    const hosts = said.match(/^in-[0-9a-f]{12}$/gm) ?? [];
+    expect(hosts.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(hosts).size).toBe(1);
+    expect(keptFor(probe.root)).toEqual([]);
   });
 
   it("on the host, asked for, reach what the user's account reaches, and the report says host", async () => {

@@ -13,6 +13,14 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   unreadable, and a path outside the workspace was denied, each at the cost of a model turn,
   inside a boundary that already held. Now a container run refuses only a credential file a
   command names, publishing, and `git stash`. `--approve` applies to `--host` runs.
+- **The model's commands share one container for the run.** Each command started a container
+  of its own. They now run in one the verifier's worker keeps, with the same mounts, bounds
+  and closed network; what a command leaves running is killed when it ends, a dependency
+  install still gets its own container with the network open, and a command that times out
+  ends the container, which the next replaces. The container is removed when the run ends,
+  and also when the process is killed: it ends with the pipe the process holds.
+- **swarm-verify 3.4.0.** Checks in any language that writes JUnit XML, `[verify] image`, and
+  `SWARM_CONTAINER_CLI=podman` reach `swarm run` through it.
 - **A reply's first block is the turn.** A reply that held two blocks was refused whole and
   cost a turn. Now the first block runs, the result says the rest was not read, and with Ollama
   the reply is streamed and generation ends where a second block opens. A first block that a

@@ -23,9 +23,8 @@ import { deliver, emptySha256, openWorkspace } from "./workspace.ts";
 export type { RunOptions, RunReport } from "./run-options.ts";
 
 /**
- * Runs the loop in a managed worktree seeded with the user's tree as it stands, finalizes the
- * tree it leaves whatever ends the loop, and delivers the patch to the workspace only where the
- * workspace has not changed meanwhile.
+ * Runs the loop in a managed worktree seeded with the user's tree, finalizes the tree it leaves
+ * whatever ends the loop, and delivers the patch only where the workspace did not change meanwhile.
  */
 export async function runAgent(options: RunOptions): Promise<RunReport> {
   const started = Date.now();
@@ -38,8 +37,7 @@ export async function runAgent(options: RunOptions): Promise<RunReport> {
   });
   const final = join(evidence.directory, "final");
   await mkdir(final, { recursive: true, mode: 0o700 });
-  // Beside the repository, so a dependency it names by a relative path (file:../sibling) resolves
-  // from the worktree as it does from the repository.
+  // Beside the repository, so a relative dependency (file:../sibling) resolves as it does there.
   const managed = await openWorkspace(
     repository,
     join(dirname(repository), `.${basename(repository)}.swarm-${evidence.sessionId}`),
@@ -47,6 +45,7 @@ export async function runAgent(options: RunOptions): Promise<RunReport> {
     suppliedPaths(options.supplied ?? []),
     options.isolation === "host",
   );
+  const closing: (() => Promise<void>)[] = [];
   try {
     const workspace = managed.directory;
     const base = managed.start.base;
@@ -57,6 +56,7 @@ export async function runAgent(options: RunOptions): Promise<RunReport> {
       home,
       childHome: join(evidence.directory, "home"),
       started,
+      closing,
     });
     const derived = await deriveForRun({ home, repository, workspace, options, evidence });
     // After the Python environment, so the probe and the layout see the .venv the model will.
@@ -295,6 +295,6 @@ export async function runAgent(options: RunOptions): Promise<RunReport> {
       result: finalized.result,
     };
   } finally {
-    await managed.remove();
+    await Promise.allSettled(closing.map((close) => close())).then(() => managed.remove());
   }
 }
