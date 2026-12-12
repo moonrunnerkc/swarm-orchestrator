@@ -40,6 +40,11 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   test whose result depends on what runs beside it failed there whatever the change did, and
   the model was told its change broke it. A failure the narrower run shows is now confirmed by
   one run of the whole suite, the base's own command, before it is reported.
+- **A saved output read whole is not saved again.** An output too long to show is cut in the
+  middle and saved to a file the model is pointed to. Printing that file whole was cut the same
+  way and saved under a new name, and a run could spend every turn doing it. The model is now
+  told how many lines the file has and how to read a part of it, and printing it whole points
+  back to the same file.
 - **A reply Ollama took for a tool call is still read.** Ollama takes a model's native tool
   call out of the reply even when the request offers no tool, so the turn arrived empty, and a
   call it could not parse failed the turn and ended the run. A call that carries one shell

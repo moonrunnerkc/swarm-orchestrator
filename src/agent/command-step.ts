@@ -1,4 +1,4 @@
-import { mkdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import type { Chokepoint } from "../tools/chokepoint.ts";
 import { editText, type FileEdit } from "../tools/file-edit.ts";
@@ -20,6 +20,16 @@ export interface CommandStep {
   readonly undone: boolean;
   /** The turn before ran this command and got this result. */
   readonly same: boolean;
+}
+
+/** The saved output a command printed whole, by its path; null for any other command. */
+async function rereadOutput(command: string, directory: string, output: string) {
+  if (!command.includes("outputs/")) return null;
+  for (const name of await readdir(directory).catch(() => [])) {
+    const kept = await readFile(join(directory, name), "utf8").catch(() => null);
+    if (kept !== null && kept.trim() === output.trim()) return join(directory, name);
+  }
+  return null;
 }
 
 /** Files one command can name in a digest line; the rest are left out. */
@@ -79,9 +89,11 @@ export async function runCommandStep(input: {
   const bytes = Buffer.byteLength(outcome.output);
   let saved: string | null = null;
   if (bytes > excerptBytes) {
+    // A command that printed a saved output whole is shown that file again, not a new copy.
+    const reread = await rereadOutput(command, input.outputs.directory, outcome.output);
     await mkdir(input.outputs.directory, { recursive: true });
-    const path = join(input.outputs.directory, `${evidence}.txt`);
-    await writeFile(path, outcome.output);
+    const path = reread ?? join(input.outputs.directory, `${evidence}.txt`);
+    if (reread === null) await writeFile(path, outcome.output);
     saved = relative(input.outputs.root, path);
   }
   // A runner that prints its clock never prints the same bytes twice, so the result is compared
@@ -94,7 +106,12 @@ export async function runCommandStep(input: {
     : "";
   const exitCode = outcome.decision === "allowed" ? outcome.exitCode : null;
   const status = outcome.decision === "allowed" ? `exit code: ${exitCode}` : outcome.decision;
-  const where = saved !== null && bytes > outputCap ? `\n[full output: ${saved}]` : "";
+  // Read whole, the saved file is clipped as this was: the model is told how to read a part.
+  const lines = outcome.output.split("\n").length;
+  const where =
+    saved !== null && bytes > outputCap
+      ? `\n[full output: ${saved}, ${lines} lines. Printed whole it is cut in the middle again: read the part you need with \`sed -n '<first>,<last>p' ${saved}\`, or search it with \`grep -n\`]`
+      : "";
   const lastLine = outcome.output.trimEnd().split("\n").at(-1)?.trim() ?? "";
   const ok = outcome.decision === "allowed" && exitCode === 0;
   // A model that reads the authored test's path is told why it is not in the tree, not just
