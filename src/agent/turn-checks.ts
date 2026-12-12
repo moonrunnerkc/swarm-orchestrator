@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   constraintEvidence,
@@ -6,10 +6,12 @@ import {
   declaredChecks,
   livesIn,
   parseReport,
+  prepareReporter,
   type Requirement,
   reportPlans,
   structureEvidence,
   type TestReport,
+  writtenReport,
 } from "swarm-verify";
 import type { Chokepoint } from "../tools/chokepoint.ts";
 import {
@@ -91,13 +93,13 @@ export function createTurnChecks(input: {
     const file = join(input.scratch, `${label}-${runs}.report`);
     await mkdir(dirname(file), { recursive: true });
     await rm(file, { force: true });
-    const env = plan === null ? {} : plan.env(file);
+    const env = plan === null ? {} : plan.env(file, await prepareReporter(input.scratch));
     const prefix = Object.entries(env)
       .map(([name, value]) => `${name}='${value.replaceAll("'", "'\\''")}' `)
       .join("");
     const command = plan === null ? check.command : `${prefix}${plan.command(file)}`;
     const ran = await chokepoint.check(command, `${label}: ${check.name}`);
-    const text = plan === null ? null : await readFile(file, "utf8").catch(() => null);
+    const text = plan === null ? null : await writtenReport(plan, file, workspace);
     const report =
       plan === null || text === null ? null : parseReport(plan.runner, text, workspace, null);
     return { ran, report };
