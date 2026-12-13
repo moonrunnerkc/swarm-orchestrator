@@ -196,7 +196,7 @@ export async function runAgent(options: RunOptions): Promise<RunReport> {
               checks: gate.checks,
               turnTokens: options.turnTokens,
               turnTime: () => ({
-                leftMs: deadline - Date.now() - verifier.reserveMs(),
+                leftMs: deadline - Date.now() - verifier.reserveMs(gate?.checks.suiteMs()),
                 wallMs: options.maxWallMs ?? Number.POSITIVE_INFINITY,
               }),
               contextTokens: options.contextTokens,

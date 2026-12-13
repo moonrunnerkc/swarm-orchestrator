@@ -42,6 +42,20 @@ async function ledgerPrefix(
 /** Time held back for final verification before the first one has been timed. */
 const defaultReserveMs = 120_000;
 
+/** A verification runs the suite at the base, on the change and on one mutant, and reruns failures. */
+const suiteRuns = 4;
+
+/**
+ * The time to hold back for final verification: one and a half times the last one, once one
+ * has been timed, and until then what its runs of the suite cost, never under the default. A
+ * suite of minutes is verified in several times that, and a run that held back less was
+ * stopped at the wall mid-verification with nothing delivered.
+ */
+export function verificationReserveMs(timedMs: number | null, suiteMs: number): number {
+  if (timedMs !== null) return Math.max(30_000, Math.ceil(timedMs * 1.5));
+  return Math.max(defaultReserveMs, suiteRuns * suiteMs);
+}
+
 export interface Verifier {
   /** Verifies one snapshot under a record, keeping the result as the one the run holds. */
   snapshot(snapshot: Snapshot, record: RequirementRecord, directory: string): Promise<VerifyResult>;
@@ -49,7 +63,8 @@ export interface Verifier {
   tree(record: RequirementRecord): Promise<Verification>;
   held(): HeldResult | null;
   /** The time to keep back for a final verification: the last one's, with room to spare. */
-  reserveMs(): number;
+  /** `suiteMs` is how long the declared test checks took at the base, where that is known. */
+  reserveMs(suiteMs?: number): number;
 }
 
 /** The run's verifier: every request names the base, the policy, the producer and the ledger so far. */
@@ -71,7 +86,7 @@ export function createVerifier(input: {
   readonly signal?: AbortSignal | undefined;
 }): Verifier {
   let held: HeldResult | null = null;
-  let reserve = defaultReserveMs;
+  let timedMs: number | null = null;
   let count = 0;
   const snapshot = async (candidate: Snapshot, record: RequirementRecord, directory: string) => {
     const began = Date.now();
@@ -95,7 +110,7 @@ export function createVerifier(input: {
       },
       { verifierVersion, ...(input.signal === undefined ? {} : { signal: input.signal }) },
     );
-    reserve = Math.max(30_000, Math.ceil((Date.now() - began) * 1.5));
+    timedMs = Date.now() - began;
     held = { patchSha256: candidate.sha256, recordSha256: recordSha256(record), result };
     return result;
   };
@@ -128,7 +143,7 @@ export function createVerifier(input: {
       };
     },
     held: () => held,
-    reserveMs: () => reserve,
+    reserveMs: (suiteMs = 0) => verificationReserveMs(timedMs, suiteMs),
   };
 }
 

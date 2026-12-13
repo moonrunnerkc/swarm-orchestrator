@@ -60,6 +60,7 @@ export function createTurnChecks(input: {
   let base: (TestReport | number | null)[] = [];
   let runs = 0;
   let suiteRuns = 0;
+  let baseMs = 0;
   /** Tests newly failing as last read, each with the files that run it again. */
   let known = new Map<string, readonly string[]>();
   /** Failures the base's own command confirmed, and those it did not: see `affected`. */
@@ -101,11 +102,15 @@ export function createTurnChecks(input: {
       suite = (await declaredChecks(workspace)).filter((check) => check.kind === "test");
       base = [];
       suiteRuns += 1;
+      const began = Date.now();
       for (const check of suite) {
         const { ran, report } = await measure(check, "base");
         base.push(report ?? ran.exitCode);
       }
+      baseMs = Date.now() - began;
     },
+    /** How long the declared test checks took at the base: what one more run of them costs. */
+    suiteMs: () => baseMs,
 
     /** Each requirement's independent checks on the tree as it stands. */
     async requirements(record: RequirementRecord): Promise<RequirementCheck[]> {

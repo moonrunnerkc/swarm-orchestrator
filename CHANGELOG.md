@@ -45,6 +45,10 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   a tree of long files the model lost the file it had read a few turns before, read it again,
   and ended runs without an edit. Turns now stay whole while they fit three tenths of the
   context, up to a fixed cap, and never fewer than four.
+- **Time is held back for the final verification a slow suite needs.** A fixed two minutes was
+  held back until a verification had been timed, and a suite that takes minutes is verified in
+  several times that, so a run that used its turns was stopped at the wall mid-verification
+  with nothing delivered. The time held back now starts from how long the suite took at the base.
 - **A command the run has already seen is recognized at any distance.** Only a repeat of the
   turn just before was noticed, so a model going round two or three reads passed for new each
   time. A command and result the run has had at any earlier turn is now named with that turn,
