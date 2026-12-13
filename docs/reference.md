@@ -80,7 +80,8 @@ the run's first evidence record holds them with the digest of the weights (`mode
 is streamed and ended where its first block closes and another opens: one block is one turn,
 and the result says so when more was sent. A model is asked for the lowest thinking
 level it declares that reasons, `minimal` or else `low`, and its reasoning is recorded beside
-the reply; a model that declares neither has thinking off.
+the reply; a model that declares neither has thinking off. A reply held to a schema is asked
+at `minimal` or with thinking off.
 A native tool call the runtime takes out of a reply is read as the reply, and a turn that was
 generated but arrived empty is sent once more at the `low` level where the model declares it.
 

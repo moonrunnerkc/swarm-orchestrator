@@ -223,6 +223,7 @@ describe("Ollama's native chat", () => {
       top_p: 1,
       seed: 0,
       think: "minimal",
+      thinkSchema: "minimal",
     });
   });
 
@@ -236,6 +237,25 @@ describe("Ollama's native chat", () => {
     // Told off, such a model stops reasoning and never commits to a change: it is asked for low.
     expect(thinkingFor([false, "off", "low", "high"])).toBe("low");
     expect(thinkingFor([false, "high"])).toBe(false);
+  });
+
+  it("drafts a reply held to a schema without deliberating, at any level above minimal", async () => {
+    const levels: unknown[] = [];
+    const post: Post = async (_url, _headers, body) => {
+      levels.push(JSON.parse(body).think);
+      return {
+        status: 200,
+        text: `${JSON.stringify({ message: { content: "{}" }, done: true })}\n`,
+      };
+    };
+    const schema = { type: "object" };
+    const one = { base: "http://x", model: "q", contextTokens: 8192, post };
+    const low = ollamaChat({ ...one, think: "low" });
+    await low.complete([], turn);
+    await low.complete([], { ...turn, schema });
+    await ollamaChat({ ...one, think: "minimal" }).complete([], { ...turn, schema });
+    expect(levels).toEqual(["low", false, "minimal"]);
+    expect(low.pins).toMatchObject({ think: "low", thinkSchema: false });
     expect(thinkingFor(undefined)).toBe(false);
   });
 });

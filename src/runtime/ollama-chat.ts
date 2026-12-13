@@ -240,10 +240,14 @@ export function ollamaChat(options: {
       num_ctx: options.contextTokens,
       ...sampling,
       think,
+      thinkSchema: think === "minimal" ? think : false,
       ...(again === undefined ? {} : { thinkAgain: again }),
     },
     async complete(messages, turn) {
-      const first = await once(think, messages, turn);
+      // A reply held to a schema is drafted, not deliberated: above `minimal` the reasoning can
+      // take the whole turn before the first brace, and the draft never arrives.
+      const drafted = turn.schema !== undefined && think !== "minimal";
+      const first = await once(drafted ? false : think, messages, turn);
       const swallowed = first.content.length === 0 && (first.outputTokens ?? 0) > 0;
       if (again === undefined || !swallowed) return first;
       const second = await once(again, messages, turn);
