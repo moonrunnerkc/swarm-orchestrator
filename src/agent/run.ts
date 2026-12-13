@@ -16,7 +16,7 @@ import { runEnvironment } from "./run-environment.ts";
 import type { RunOptions, RunReport } from "./run-options.ts";
 import { stablePrefix } from "./stable-prefix.ts";
 import { suppliedPaths } from "./supplied.ts";
-import { behaviorChangeNote, createVerifier, swarmHome } from "./verification.ts";
+import { behaviorChangeNote, createVerifier, swarmHome, turnTime } from "./verification.ts";
 import { versionConstraintsOf, workspaceDependencies } from "./version-constraints.ts";
 import { deliver, emptySha256, openWorkspace } from "./workspace.ts";
 
@@ -195,10 +195,8 @@ export async function runAgent(options: RunOptions): Promise<RunReport> {
               verify: verifier.tree,
               checks: gate.checks,
               turnTokens: options.turnTokens,
-              turnTime: () => ({
-                leftMs: deadline - Date.now() - verifier.reserveMs(gate?.checks.suiteMs()),
-                wallMs: options.maxWallMs ?? Number.POSITIVE_INFINITY,
-              }),
+              turnTime: () =>
+                turnTime(deadline, verifier, gate?.checks.suiteMs() ?? 0, options.maxWallMs),
               contextTokens: options.contextTokens,
               outputs: { directory: join(workspace, ".swarm", "outputs"), root: workspace },
               signal: options.signal,

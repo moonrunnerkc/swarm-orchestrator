@@ -95,10 +95,16 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
     turnStarted = Date.now();
     if (time.leftMs <= 0)
       return result("time-budget", "the time left is reserved for final verification");
-    if (time.leftMs < longestTurnMs) {
+    // Nor one whose edit could not be checked: those runs are part of the turn that edits.
+    const editMs = time.checkedMs ?? 0;
+    if (time.leftMs < Math.max(longestTurnMs, editMs)) {
+      const may =
+        longestTurnMs >= editMs
+          ? `${Math.ceil(longestTurnMs / 1000)} s, as the longest has`
+          : `${Math.ceil(editMs / 1000)} s with the checks an edit is followed by`;
       return result(
         "time-budget",
-        `the next turn may take ${Math.ceil(longestTurnMs / 1000)} s, as the longest has, and ${Math.floor(time.leftMs / 1000)} s remain before the time reserved for final verification`,
+        `the next turn may take ${may}, and ${Math.floor(time.leftMs / 1000)} s remain before the time reserved for final verification`,
       );
     }
     options.signal?.throwIfAborted();

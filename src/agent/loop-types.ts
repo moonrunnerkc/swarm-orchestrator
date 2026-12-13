@@ -49,7 +49,12 @@ export interface LoopOptions {
    * The time left for model turns with final verification still reserved, and the run's whole
    * wall budget; both infinite where the run has none.
    */
-  readonly turnTime: () => { readonly leftMs: number; readonly wallMs: number };
+  readonly turnTime: () => {
+    readonly leftMs: number;
+    readonly wallMs: number;
+    /** What the harness's checks add to a turn that edits; absent, nothing. */
+    readonly checkedMs?: number;
+  };
   /** The model's context window, which compaction keeps the prompt within. */
   readonly contextTokens: number;
   /**

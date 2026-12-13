@@ -236,4 +236,16 @@ describe("the time a turn may take", () => {
     expect(ran.steps).toBe(1);
     expect(ran.reason).toMatch(/^the next turn may take 1 s, as the longest has, and 0 s remain/);
   });
+
+  it("starts no turn whose edit could not be checked in the time left", async () => {
+    // Quick turns so far, 200 s left, and an edit's checks take 500 s: the run goes to verification.
+    const ran = await runLoop({
+      ...(await loopOptions(scripted([bash("ls")]), 65_536)),
+      turnTime: () => ({ leftMs: 200_000, wallMs: 2_700_000, checkedMs: 500_000 }),
+    });
+    expect(ran).toMatchObject({ stop: "time-budget", steps: 0 });
+    expect(ran.reason).toMatch(
+      /^the next turn may take 500 s with the checks an edit is followed by, and 200 s remain/,
+    );
+  });
 });

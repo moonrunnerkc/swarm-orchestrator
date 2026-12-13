@@ -56,6 +56,23 @@ export function verificationReserveMs(timedMs: number | null, suiteMs: number): 
   return Math.max(defaultReserveMs, suiteRuns * suiteMs);
 }
 
+/**
+ * The time a run has left for turns. A turn that edits is followed by the affected tests and a
+ * run of the suite to confirm what they show, so it costs two suite runs more than its reply.
+ */
+export function turnTime(
+  deadline: number,
+  verifier: Pick<Verifier, "reserveMs">,
+  suiteMs: number,
+  maxWallMs: number | null,
+): { readonly leftMs: number; readonly wallMs: number; readonly checkedMs: number } {
+  return {
+    leftMs: deadline - Date.now() - verifier.reserveMs(suiteMs),
+    wallMs: maxWallMs ?? Number.POSITIVE_INFINITY,
+    checkedMs: 2 * suiteMs,
+  };
+}
+
 export interface Verifier {
   /** Verifies one snapshot under a record, keeping the result as the one the run holds. */
   snapshot(snapshot: Snapshot, record: RequirementRecord, directory: string): Promise<VerifyResult>;

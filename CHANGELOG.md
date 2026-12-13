@@ -52,6 +52,9 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   held back until a verification had been timed, and a suite that takes minutes is verified in
   several times that, so a run that used its turns was stopped at the wall mid-verification
   with nothing delivered. The time held back now starts from how long the suite took at the base.
+  And no turn starts unless an edit made in it could still be checked: the affected tests and
+  the confirming suite run belong to the turn that edits, and a first edit begun late ran them
+  through the time held back.
 - **A command the run has already seen is recognized at any distance.** Only a repeat of the
   turn just before was noticed, so a model going round two or three reads passed for new each
   time. A command and result the run has had at any earlier turn is now named with that turn,
