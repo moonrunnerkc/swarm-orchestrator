@@ -5,6 +5,7 @@ The package is the tarball eval/run.mjs packs from this checkout (SWARM_EVAL_PAC
 endpoint and model are the ones every arm of the evaluation uses (SWARM_EVAL_ENDPOINT, -m).
 """
 
+import asyncio
 import os
 import re
 import shlex
@@ -53,6 +54,14 @@ class SwarmAgent(BaseInstalledAgent):
         pass
 
     @override
+    async def _salvage(self, environment: BaseEnvironment) -> None:
+        found = await self.exec_as_agent(
+            environment, command="ls -dt $HOME/.swarm/sessions/*/ | head -1"
+        )
+        session = (getattr(found, "stdout", "") or "").strip()
+        if session:
+            await environment.download_dir(session, self.logs_dir / "session")
+
     async def run(self, instruction: str, environment: BaseEnvironment, context: AgentContext) -> None:
         model = (self.model_name or "").split("/", 1)[-1]
         steps = os.environ.get("SWARM_EVAL_MAX_STEPS", "50")
@@ -74,7 +83,15 @@ class SwarmAgent(BaseInstalledAgent):
             # A budget stop exits nonzero, which is an outcome here rather than a harness error.
             'echo "swarm-exit $?"'
         )
-        result = await self.exec_as_agent(environment, command=command)
+        try:
+            result = await self.exec_as_agent(environment, command=command)
+        except asyncio.CancelledError:
+            # The benchmark cut the trial off: the session so far is the only account of why.
+            try:
+                await asyncio.wait_for(self._salvage(environment), timeout=120)
+            except Exception as error:  # noqa: BLE001 - the timeout stays the trial's outcome
+                (self.logs_dir / "session-download-error.txt").write_text(repr(error))
+            raise
         output = f"{getattr(result, 'stdout', '') or ''}"
         (self.logs_dir / "swarm-run.txt").write_text(output + (getattr(result, "stderr", "") or ""))
         evidence = re.search(r"^evidence\s+(\S+)", output, re.MULTILINE)
