@@ -93,8 +93,8 @@ describe("the prompt over a long run", () => {
       const sent = ran.usage.perTurn.map((turn) => turn.inputTokens);
       expect(sent).toEqual(model.seen.map((turn) => estimateTokens(textOf(turn))));
       expect(ran.usage.perTurn.every((turn) => turn.inputCount === "estimated")).toBe(true);
-      // Up to windowTurns + briefBlock - 1 turns whole: the window moves a block at a time.
-      expect(Math.max(...sent)).toBeLessThanOrEqual(20_000);
+      // The whole turns fill wholeCap at most, and a block's worth more while the window stands.
+      expect(Math.max(...sent)).toBeLessThanOrEqual(28_000);
       expect(slopeOf(sent.slice(19))).toBeLessThanOrEqual(200);
       // Nothing pressed on the context, so nothing was compacted.
       expect(model.seen.some((turn) => textOf(turn).includes("were compacted"))).toBe(false);
@@ -115,20 +115,22 @@ describe("the prompt over a long run", () => {
   });
 
   it("keeps the latest turns whole and older outputs as an excerpt naming the evidence and a readable copy", async () => {
-    const replies = Array.from({ length: 10 }, (_, at) => bash(`cat src/module-${at}.ts`));
+    const replies = Array.from({ length: 30 }, (_, at) => bash(`cat src/module-${at}.ts`));
     const model = scripted(replies, { counts: "unreported" });
     const options = await loopOptions(model, 65_536);
-    await runLoop({ ...options, maxSteps: 10 });
-    const last = model.seen[9] ?? [];
+    await runLoop({ ...options, maxSteps: 30 });
+    const last = model.seen[29] ?? [];
     const whole = last.filter((one) => one.role === "user" && one.content.includes("line 60:"));
-    // Nine turns: the window last moved at eight, so the turns from the fifth on are whole.
-    expect(whole.map((one) => one.content.split("\n")[1]?.split(" line")[0])).toEqual([
-      "cat src/module-4.ts",
-      "cat src/module-5.ts",
-      "cat src/module-6.ts",
-      "cat src/module-7.ts",
-      "cat src/module-8.ts",
-    ]);
+    // Twenty-nine turns: the whole ones are the latest, as many as fit their share.
+    const names = whole.map((one) => one.content.split("\n")[1]?.split(" line")[0]);
+    expect(names.length).toBeGreaterThan(4);
+    expect(names.length).toBeLessThan(29);
+    expect(names).toEqual(
+      Array.from(
+        { length: names.length },
+        (_, at) => `cat src/module-${29 - names.length + at}.ts`,
+      ),
+    );
     const oldest = last[3]?.content ?? "";
     expect(oldest).toContain("lines omitted");
     const named = /\[evidence ([0-9a-f]{16}); whole output: (\.swarm\/outputs\/\1\.txt)\]/.exec(
@@ -192,8 +194,8 @@ describe("an unchanged command and output", () => {
       steps: 7,
     });
     expect(model.seen[5]?.at(-1)?.content).toContain("Your last 4 turns showed nothing new");
-    expect(model.seen[1]?.at(-1)?.content).not.toContain("command you ran last turn");
-    expect(model.seen[2]?.at(-1)?.content).toContain("This is the command you ran last turn");
+    expect(model.seen[1]?.at(-1)?.content).not.toContain("This is the command you ran at turn");
+    expect(model.seen[2]?.at(-1)?.content).toContain("This is the command you ran at turn");
   });
 
   it("does not stop a command whose output changes", async () => {

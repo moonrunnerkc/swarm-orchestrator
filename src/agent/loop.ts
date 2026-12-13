@@ -44,6 +44,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
       .join("\n\n"),
     task: options.task,
     opening: options.handoff ?? "Begin.",
+    contextTokens: options.contextTokens,
   });
   const verifier = createVerifyStep({ verify: options.verify, evidence: options.evidence });
   let record = options.record;
@@ -57,7 +58,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
   let noticed = false;
   let turnStarted: number | null = null;
   let longestTurnMs = 0;
-  let previous = { command: "", comparable: "" };
+  const seen = new Map<string, number>();
   const tracker = progress();
   // What the turn just taken attempted; null news for a reply that attempted nothing.
   let taken: { readonly news: string | null; readonly what: string } | null = null;
@@ -181,7 +182,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
       model: options.model,
       messages,
       maxTokens: Math.min(options.turnTokens, room),
-      // At temperature 0 an exact repeat is only ever answered the same.
+      // At temperature 0 a repeat is only ever answered the same.
       sampled: repeated,
       prompt,
       step: steps + 1,
@@ -223,10 +224,9 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
         action: parsed.kind === "edit" ? { edit: parsed.edit } : { command: parsed.command },
         step: steps,
         outputs: options.outputs,
-        previous,
+        seen,
         withheld: options.checks?.withheld ?? [],
       });
-      previous = { command: ran.fact.command, comparable: ran.comparable };
       // What a command printed is news until the first change; after it only a change is. An
       // action that changed nothing (an edit that did not apply, a write the harness undid) is
       // an attempt answered with why, and news once.

@@ -18,7 +18,7 @@ export interface CommandStep {
   readonly brief: string | null;
   /** Whether the harness put back a withheld path the action wrote. */
   readonly undone: boolean;
-  /** The turn before ran this command and got this result. */
+  /** An earlier turn of the run ran this command and got this result. */
   readonly same: boolean;
 }
 
@@ -66,10 +66,8 @@ export async function runCommandStep(input: {
   readonly step: number;
   /** Where whole outputs are copied, and the workspace root paths are shown relative to. */
   readonly outputs: { readonly directory: string; readonly root: string };
-  readonly previous: {
-    readonly command: string;
-    readonly comparable: string;
-  };
+  /** The turn each command and result of this run was first seen at, which this call adds to. */
+  readonly seen: Map<string, number>;
   /** The authored checks' paths: in the tree only while the harness runs them. */
   readonly withheld?: readonly string[];
 }): Promise<CommandStep & { readonly output: string }> {
@@ -99,10 +97,13 @@ export async function runCommandStep(input: {
   // A runner that prints its clock never prints the same bytes twice, so the result is compared
   // without clocks, durations and temporary paths.
   const comparable = comparableOutput(outcome.output);
-  const same = command === input.previous.command && comparable === input.previous.comparable;
-  // At temperature 0 a repeated command and its unchanged output can repeat forever.
+  const key = `${command}\u0000${comparable}`;
+  const first = input.seen.get(key);
+  const same = first !== undefined;
+  if (!same) input.seen.set(key, input.step);
+  // At temperature 0 a model can go round a few commands and their unchanged output forever.
   const again = same
-    ? `This is the ${isEdit ? "edit you sent" : "command you ran"} last turn, and its result is unchanged (times and durations aside).\n`
+    ? `This is the ${isEdit ? "edit you sent" : "command you ran"} at turn ${first}, and its result is unchanged (times and durations aside): sending it again shows nothing new.\n`
     : "";
   const exitCode = outcome.decision === "allowed" ? outcome.exitCode : null;
   const status = outcome.decision === "allowed" ? `exit code: ${exitCode}` : outcome.decision;

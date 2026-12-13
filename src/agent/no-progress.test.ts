@@ -74,7 +74,7 @@ describe("one passing vitest file, run 36 times", () => {
         "6 turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result; the last was a command that printed what the run had already seen",
       steps: 7,
     });
-    expect(model.seen[2]?.at(-1)?.content).toContain("This is the command you ran last turn");
+    expect(model.seen[2]?.at(-1)?.content).toContain("This is the command you ran at turn");
   });
 });
 
@@ -159,5 +159,35 @@ describe("an exact repeat at temperature 0", () => {
     const ran = await runLoop({ ...options, maxSteps: 4 });
     expect(asked.slice(0, 3)).toEqual([false, false, true]);
     expect(ran.stop).not.toBe("no-progress");
+  });
+
+  // A model also goes round two or three reads, never the same one twice in a row, and with
+  // only the last turn compared each of them passed for new.
+  it("is recognized when the command was run some turns before, not only the last", async () => {
+    const asked: boolean[] = [];
+    const base = scripted([]);
+    const round = [bash("cat src/app.ts"), bash("cat src/auth.ts")];
+    const model: LoopOptions["model"] = {
+      ...base,
+      async complete(messages, options) {
+        asked.push(options.sampled === true);
+        const content = round[(asked.length - 1) % 2] ?? "";
+        return { ...(await base.complete(messages, options)), content };
+      },
+    };
+    const chokepoint: Chokepoint = {
+      run: async (command) => ({
+        decision: "allowed",
+        output: `${command}: the file\n`,
+        exitCode: 0,
+        record: "",
+      }),
+      edit: noEdits.edit,
+      check: noEdits.check,
+    };
+    const options = await replayOptions(model, chokepoint, "Restrict the route to its owner.");
+    await runLoop({ ...options, maxSteps: 4 });
+    // The third turn repeats the first: the fourth is sampled.
+    expect(asked).toEqual([false, false, false, true]);
   });
 });

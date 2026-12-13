@@ -255,8 +255,8 @@ describe("swarm run", () => {
   it("says so when a command and its output repeat the last turn's", async () => {
     const model = scripted(["```bash\nls\n```"]);
     await (await fixture()).run(model, { maxSteps: 3 });
-    expect(model.seen[1]?.at(-1)?.content).not.toContain("command you ran last turn");
-    expect(model.seen[2]?.at(-1)?.content).toContain("This is the command you ran last turn");
+    expect(model.seen[1]?.at(-1)?.content).not.toContain("This is the command you ran at turn");
+    expect(model.seen[2]?.at(-1)?.content).toContain("This is the command you ran at turn");
   });
 
   it("keeps the token count in the evidence instead of redacting it", async () => {

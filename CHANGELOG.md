@@ -40,6 +40,15 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   test whose result depends on what runs beside it failed there whatever the change did, and
   the model was told its change broke it. A failure the narrower run shows is now confirmed by
   one run of the whole suite, the base's own command, before it is reported.
+- **The model keeps what it read for as long as the context has room.** Only the last four
+  turns were shown whole, at any context size, and older output was cut to a short excerpt. In
+  a tree of long files the model lost the file it had read a few turns before, read it again,
+  and ended runs without an edit. Turns now stay whole while they fit three tenths of the
+  context, up to a fixed cap, and never fewer than four.
+- **A command the run has already seen is recognized at any distance.** Only a repeat of the
+  turn just before was noticed, so a model going round two or three reads passed for new each
+  time. A command and result the run has had at any earlier turn is now named with that turn,
+  and the next reply is sampled, as it already was after a back-to-back repeat.
 - **A saved output read whole is not saved again.** An output too long to show is cut in the
   middle and saved to a file the model is pointed to. Printing that file whole was cut the same
   way and saved under a new name, and a run could spend every turn doing it. The model is now

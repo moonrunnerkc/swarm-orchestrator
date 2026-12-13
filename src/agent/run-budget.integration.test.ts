@@ -48,7 +48,7 @@ describe("a run's turn budget", () => {
     await (await fixture()).run(model, { maxSteps: 6 });
     const said = model.seen.map((turn) => turn.at(-1)?.content ?? "");
     expect(said[3]).not.toContain("The verifier's findings are still open");
-    expect(said[4]).toContain("This is the command you ran last turn");
+    expect(said[4]).toContain("This is the command you ran at turn");
     expect(said[4]).toContain("The verifier's findings are still open");
     expect(said[4]).toContain("R1 unverified");
   });

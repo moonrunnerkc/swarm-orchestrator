@@ -11,8 +11,18 @@ import type { Message } from "./model.ts";
 import { truncate } from "./prompt.ts";
 import type { RequirementRecord } from "./requirement-record.ts";
 
-/** Turns kept in full at the end of the conversation; older ones are bounded excerpts. */
+/** Turns always kept in full at the end of the conversation. */
 export const windowTurns = 4;
+
+/**
+ * The share of the context the whole turns may fill. Turns stay whole back from the latest while
+ * they fit it, and older ones are bounded excerpts: a model that has lost the file it read a few
+ * turns ago reads it again, and on a tree of long files never gets as far as an edit.
+ */
+const wholeShare = 0.3;
+
+/** The most tokens of whole turns at any context: a larger window is no reason to send more. */
+const wholeCap = 16_000;
 
 /**
  * Turns shortened at once when the window moves: the conversation before the window is then the
@@ -100,6 +110,8 @@ export function createConversation(input: {
   readonly task: string;
   /** What the model reads first: "Begin.", or what another model left it. */
   readonly opening: string;
+  /** The model's context, which sizes how many turns stay whole; the fewest where not given. */
+  readonly contextTokens?: number;
 }): Conversation {
   const exchanges: Exchange[] = [];
   let folded = 0;
@@ -117,8 +129,16 @@ export function createConversation(input: {
       // Before any turn the state stands alone, so the task's message never changes after it.
       ...(kept.length === 0 ? [{ role: "user" as const, content: now }] : []),
     ];
-    // The window moves a block at a time: from windowTurns to windowTurns + briefBlock - 1 whole.
-    const cut = Math.max(0, Math.floor((kept.length - windowTurns) / briefBlock) * briefBlock);
+    const budget = Math.min((input.contextTokens ?? 0) * wholeShare, wholeCap);
+    let whole = 0;
+    let size = 0;
+    for (const one of kept.toReversed()) {
+      size += estimateTokens(one.reply + one.result);
+      if (whole >= windowTurns && size > budget) break;
+      whole += 1;
+    }
+    // The window moves a block at a time, so up to briefBlock - 1 more turns are whole.
+    const cut = Math.max(0, Math.floor((kept.length - whole) / briefBlock) * briefBlock);
     kept.forEach((one, at) => {
       const full = at >= cut;
       const result = full ? one.result : one.summary;

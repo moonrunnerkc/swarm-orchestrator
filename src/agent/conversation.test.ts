@@ -85,6 +85,31 @@ describe("the conversation a turn sends", () => {
     }
   });
 
+  // With four turns whole whatever the context, a model that read a long file and ran a few
+  // commands no longer saw the file, read it again, and spent a run without an edit.
+  it("keeps turns whole while they fit their share of the context, and the fewest past it", () => {
+    const output = `${"start\n"}${"middle\n".repeat(400)}end`;
+    const wholeAt = (contextTokens: number, turns: number) => {
+      const conversation = createConversation({
+        system: "s",
+        task: "t",
+        opening: "Begin.",
+        contextTokens,
+      });
+      for (let step = 1; step <= turns; step += 1) conversation.add(exchange(step, output));
+      return conversation
+        .messages(initialRecord("t"), quiet)
+        .filter((one) => one.content.includes("middle\n".repeat(400))).length;
+    };
+    // Each turn is some 700 tokens: twenty fit three tenths of a 65,536-token context.
+    expect(wholeAt(65_536, 20)).toBe(20);
+    // A context that holds few of them keeps the fewest, moved a block at a time.
+    expect(wholeAt(4_096, 20)).toBe(windowTurns);
+    // A larger context is no reason to send more: the same turns are whole at four times it.
+    expect(wholeAt(65_536, 60)).toBeGreaterThanOrEqual(20);
+    expect(wholeAt(262_144, 60)).toBe(wholeAt(65_536, 60));
+  });
+
   it("sends the latest turns whole and the older ones as excerpts, with the state only at the end", () => {
     const conversation = createConversation({ system: "s", task: "t", opening: "Begin." });
     const output = `${"start\n"}${"middle\n".repeat(400)}end`;
