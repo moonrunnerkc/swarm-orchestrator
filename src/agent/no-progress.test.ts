@@ -187,7 +187,11 @@ describe("an exact repeat at temperature 0", () => {
     };
     const options = await replayOptions(model, chokepoint, "Restrict the route to its owner.");
     await runLoop({ ...options, maxSteps: 4 });
-    // The third turn repeats the first: the fourth is sampled.
+    // The third turn repeats the first: the fourth is sampled, and so is every reply after it
+    // until a turn makes progress, since the first reply at temperature 0 is the repeat again.
     expect(asked).toEqual([false, false, false, true]);
+    asked.length = 0;
+    await runLoop({ ...options, maxSteps: 6 });
+    expect(asked).toEqual([false, false, false, true, true, true]);
   });
 });

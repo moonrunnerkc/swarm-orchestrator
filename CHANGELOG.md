@@ -48,7 +48,8 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
 - **A command the run has already seen is recognized at any distance.** Only a repeat of the
   turn just before was noticed, so a model going round two or three reads passed for new each
   time. A command and result the run has had at any earlier turn is now named with that turn,
-  and the next reply is sampled, as it already was after a back-to-back repeat.
+  and the next reply is sampled, as it already was after a back-to-back repeat. Replies stay
+  sampled until a turn makes progress: one sampled reply was followed by the same repeat.
 - **A saved output read whole is not saved again.** An output too long to show is cut in the
   middle and saved to a file the model is pointed to. Printing that file whole was cut the same
   way and saved under a new name, and a run could spend every turn doing it. The model is now

@@ -182,8 +182,9 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
       model: options.model,
       messages,
       maxTokens: Math.min(options.turnTokens, room),
-      // At temperature 0 a repeat is only ever answered the same.
-      sampled: repeated,
+      // At temperature 0 a repeat is only ever answered the same, and one sampled reply in a
+      // stall is followed by the same repeat: replies are sampled until a turn makes progress.
+      sampled: repeated || stall.turns > 0,
       prompt,
       step: steps + 1,
       usage,
