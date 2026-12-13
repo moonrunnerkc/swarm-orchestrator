@@ -34,7 +34,9 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   size go on every request, and the session's first record holds them with the model's digest.
 - **A model that declares a `minimal` thinking level is asked for it.** With thinking off such
   a model still reasoned, unseen, and turns came back empty; its reasoning is now read and
-  recorded. Other models keep thinking off.
+  recorded. A model whose lowest level is `low` is asked for that: told off, it stopped
+  reasoning and probed a tree turn after turn without committing to a change. A model that
+  declares neither level keeps thinking off.
 - **A test that fails only among fewer files is not reported as broken.** The per-turn check
   runs the tests a change reaches and compares them with the whole suite's run at the base. A
   test whose result depends on what runs beside it failed there whatever the change did, and

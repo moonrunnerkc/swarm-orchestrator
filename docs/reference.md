@@ -78,8 +78,9 @@ turn_tokens = 16384
 With Ollama, every request carries the context size, temperature 0, `top_p` 1 and seed 0, and
 the run's first evidence record holds them with the digest of the weights (`modelPins`). A reply
 is streamed and ended where its first block closes and another opens: one block is one turn,
-and the result says so when more was sent. A model that declares a `minimal` thinking level is
-asked for it and its reasoning is recorded beside the reply; any other model has thinking off.
+and the result says so when more was sent. A model is asked for the lowest thinking
+level it declares that reasons, `minimal` or else `low`, and its reasoning is recorded beside
+the reply; a model that declares neither has thinking off.
 A native tool call the runtime takes out of a reply is read as the reply, and a turn that was
 generated but arrived empty is sent once more at the `low` level where the model declares it.
 

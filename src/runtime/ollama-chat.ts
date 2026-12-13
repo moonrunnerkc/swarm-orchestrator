@@ -12,13 +12,18 @@ import {
 const sampling = { temperature: 0, top_p: 1, seed: 0 } as const;
 
 /**
- * The thinking a model is asked for: off, except for a model that declares a `minimal` level.
- * Such a model still reasons with thinking off, unseen and at more tokens than `minimal` costs,
- * and a turn that was all reasoning comes back empty; at `minimal` the reasoning is short and
- * arrives beside the reply. A model whose lowest level is `low` or more stops when told off.
+ * The thinking a model is asked for: the lowest level it declares that reasons, `minimal` or
+ * else `low`, and off for a model that declares neither. A model that declares `minimal` still
+ * reasons with thinking off, unseen and at more tokens, and a turn that was all reasoning comes
+ * back empty. One whose lowest is `low` does stop when told off, and then only acts: in a tree
+ * it has to understand it probes turn after turn and never commits to a change.
  */
 export const thinkingFor = (declared: readonly (string | boolean)[] | undefined): string | false =>
-  declared?.includes("minimal") === true ? "minimal" : false;
+  declared?.includes("minimal") === true
+    ? "minimal"
+    : declared?.includes("low") === true
+      ? "low"
+      : false;
 
 /** The level above `minimal`, for a turn whose reply the runtime dropped at it. */
 export const thinkingAgainFor = (

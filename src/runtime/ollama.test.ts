@@ -233,7 +233,9 @@ describe("Ollama's native chat", () => {
 
   it("asks for thinking only of a model that declares a minimal level", () => {
     expect(thinkingFor([false, "none", "minimal", "low", "high"])).toBe("minimal");
-    expect(thinkingFor([false, "off", "low", "high"])).toBe(false);
+    // Told off, such a model stops reasoning and never commits to a change: it is asked for low.
+    expect(thinkingFor([false, "off", "low", "high"])).toBe("low");
+    expect(thinkingFor([false, "high"])).toBe(false);
     expect(thinkingFor(undefined)).toBe(false);
   });
 });
