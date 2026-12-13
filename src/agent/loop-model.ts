@@ -32,6 +32,8 @@ export async function callModel(input: {
       signal: input.signal,
       maxTokens: input.maxTokens,
       sampled: input.sampled,
+      // A new seed each turn: under one, sampled replies to like requests come out alike.
+      seed: input.step,
       // A reply's first block is the turn: what a model writes after it is never generated.
       until: (content) => firstBlockEnd(content) !== null,
     });

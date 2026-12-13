@@ -52,6 +52,8 @@ interface TurnOptions {
   readonly maxTokens: number;
   /** Sample this reply: at temperature 0 a model that just repeated itself does so again. */
   readonly sampled?: boolean;
+  /** The seed of a sampled reply: under one seed, sampling a like request draws a like reply. */
+  readonly seed?: number;
   /** End the turn once the reply so far holds all the caller reads; a client that streams asks it. */
   readonly until?: (content: string) => boolean;
   /** A JSON schema the reply must satisfy, enforced by the runtime where it can. */
@@ -159,7 +161,7 @@ export function openAiCompatible(options: {
   const url = `${options.endpoint.replace(/\/+$/, "")}/chat/completions`;
   return {
     model: options.model,
-    async complete(messages, { signal, maxTokens, sampled, schema }) {
+    async complete(messages, { signal, maxTokens, sampled, seed, schema }) {
       let lastProblem = "";
       let failures = 0;
       let waits = 0;
@@ -178,6 +180,7 @@ export function openAiCompatible(options: {
               model: options.model,
               messages,
               temperature: sampled === true ? sampledTemperature : 0,
+              ...(sampled === true && seed !== undefined ? { seed } : {}),
               stream: false,
               max_tokens: maxTokens,
               ...(schema === undefined

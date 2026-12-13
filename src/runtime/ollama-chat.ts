@@ -130,7 +130,7 @@ export function ollamaChat(options: {
   ) => ReturnType<ModelClient["complete"]> = async (
     level,
     messages,
-    { signal, maxTokens, sampled, until, schema },
+    { signal, maxTokens, sampled, seed, until, schema },
   ) => {
     const body = JSON.stringify({
       model: options.model,
@@ -144,6 +144,7 @@ export function ollamaChat(options: {
         num_ctx: options.contextTokens,
         num_predict: maxTokens,
         temperature: sampled === true ? sampledTemperature : sampling.temperature,
+        seed: sampled === true ? (seed ?? sampling.seed) : sampling.seed,
       },
     });
     let response: { readonly status: number; readonly text: string } | null = null;

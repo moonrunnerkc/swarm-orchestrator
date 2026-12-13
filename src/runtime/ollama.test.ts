@@ -203,6 +203,11 @@ describe("Ollama's native chat", () => {
     const schema = { type: "object" };
     await chat.complete([], { ...turn, schema });
     await chat.complete([], { ...turn, sampled: true });
+    await chat.complete([], { ...turn, sampled: true, seed: 9 });
+    await chat.complete([], { ...turn, seed: 9 });
+    // A sampled turn takes the seed it is given; a turn at temperature 0 keeps the pinned one.
+    expect(bodies[2]).toMatchObject({ options: { temperature: 0.7, seed: 9 } });
+    expect(bodies[3]).toMatchObject({ options: { temperature: 0, seed: 0 } });
     expect(bodies[0]).toMatchObject({
       stream: true,
       think: "minimal",
