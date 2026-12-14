@@ -48,6 +48,9 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   a tree of long files the model lost the file it had read a few turns before, read it again,
   and ended runs without an edit. Turns now stay whole while they fit three tenths of the
   context, up to a fixed cap, and never fewer than four.
+- **The model is told not to fetch the project's other releases, repository or pull requests.**
+  On a task about a published project a reasoning model spent its turns downloading later
+  releases and the upstream change to read the answer.
 - **`--one-requirement` holds a task as one requirement, lists and all.** Each item of a list
   in the task is a requirement of its own, which suits a task written as demands and not a
   report pasted whole: an issue's listed alternatives were each required, contradicted each

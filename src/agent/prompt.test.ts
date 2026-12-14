@@ -229,6 +229,8 @@ describe("the system prompt", () => {
   it("keeps the change to the task's scope, its files and the versions it states", () => {
     expect(systemPrompt).toContain("Change only what the task needs");
     expect(systemPrompt).toContain("keep\nto the versions and limits it states");
+    // The answer to a task about a published project is one download away; it is not the work.
+    expect(systemPrompt).toContain("never fetch this project's other releases, repository or pull");
     expect(systemPrompt).toContain("a range such as 9.x where the\n   task gives one");
   });
 });
