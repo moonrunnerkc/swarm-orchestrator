@@ -57,6 +57,30 @@ describe("the declared suite runs whole only where a completion is at stake", ()
     expect(ran.report.resources.suiteRuns).toBe(whole.length);
   });
 
+  // A module most of the suite imports: the tests a change to it reaches are nearly all of
+  // them, and run narrowly they cost a whole run and then need one more to confirm what fails.
+  it("runs the suite itself, once, where a change reaches most of it", async () => {
+    const files = {
+      ...modules,
+      "shared.mjs": "export const one = 1;\n",
+      "twice.mjs":
+        'import { one } from "./shared.mjs";\nexport const twice = (n) => n * 2 * one;\n',
+      "third.mjs":
+        'import { one } from "./shared.mjs";\nexport const third = (n) => (n / 3) * one;\n',
+      "square.mjs":
+        'import { one } from "./shared.mjs";\nexport const square = (n) => n * n * one;\n',
+    };
+    const add = bash(
+      "cat > half.mjs <<'EOF'\nexport const half = (n) => n / 2;\nEOF\necho '// noted' >> shared.mjs",
+    );
+    const ran = await (await fixture(files)).run(scripted([add]), { maxSteps: 6 });
+
+    expect(ran.report.state).toBe("complete");
+    const purposes = await harnessCheckPurposes(ran.sessionDirectory);
+    expect(purposes.filter((one) => one.startsWith("affected: "))).toEqual([]);
+    expect(purposes.filter((one) => one.startsWith("suite: "))).toHaveLength(1);
+  });
+
   // A test whose result depends on what ran beside it passes in the whole suite and fails among
   // the few files a change reaches. Told of it, a model chases a failure its change did not make.
   it("does not report a test that fails only in the narrower run, once the whole suite passes it", async () => {

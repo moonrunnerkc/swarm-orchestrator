@@ -48,6 +48,14 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   a tree of long files the model lost the file it had read a few turns before, read it again,
   and ended runs without an edit. Turns now stay whole while they fit three tenths of the
   context, up to a fixed cap, and never fewer than four.
+- **A change that reaches most of the suite is checked by one run of it.** The tests reached
+  were run narrowly, at the cost of a whole run, then the suite ran to confirm what the narrow
+  run failed, and again at the completion: three runs where one says everything. Where a change
+  reaches more than three quarters of the passing tests the suite runs once, and a run that was
+  already the whole suite on a tree is not repeated for its completion.
+- **A reply the runtime's parser rejects part way is an unreadable reply.** Ollama reports a
+  reply it could not parse as a tool call in more than one wording; one of them ended the run
+  as a failed endpoint. Any error that ends a reply already under way is now told to the model.
 - **Time is held back for the final verification a slow suite needs.** A fixed two minutes was
   held back until a verification had been timed, and a suite that takes minutes is verified in
   several times that, so a run that used its turns was stopped at the wall mid-verification

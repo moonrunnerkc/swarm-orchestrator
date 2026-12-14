@@ -58,9 +58,7 @@ export function createTurnChecks(input: {
   const { chokepoint, workspace, conventions } = input;
   let suite: readonly DeclaredCheck[] = [];
   let base: (TestReport | number | null)[] = [];
-  let runs = 0;
-  let suiteRuns = 0;
-  let baseMs = 0;
+  let [runs, suiteRuns, baseMs] = [0, 0, 0];
   /** Tests newly failing as last read, each with the files that run it again. */
   let known = new Map<string, readonly string[]>();
   /** Failures the base's own command confirmed, and those it did not: see `affected`. */
@@ -76,8 +74,7 @@ export function createTurnChecks(input: {
 
   /** One declared test check with its runner's reporter: the report, or its exit code. */
   const measure = async (check: DeclaredCheck, label: string) => {
-    const plans = await reportPlans(workspace, [check]);
-    const plan = plans[0] ?? null;
+    const plan = (await reportPlans(workspace, [check]))[0] ?? null;
     runs += 1;
     const file = join(input.scratch, `${label}-${runs}.report`);
     await mkdir(dirname(file), { recursive: true });
@@ -241,6 +238,9 @@ export function createTurnChecks(input: {
           ([, entry]) =>
             entry.status === "pass" && inFiles.some((path) => livesIn(entry.file, path)),
         );
+      // Reaching most of the suite, the narrower run costs a whole one and is confirmed by one.
+      const passed = Object.values(before).filter((entry) => entry.status === "pass").length;
+      if (ids(files).length * 4 > passed * 3) return this.suite();
       if (files.length > 0) {
         const command = conventions.commandFor(files.map(shellWord).join(" "));
         const { ran, report } = await measure(

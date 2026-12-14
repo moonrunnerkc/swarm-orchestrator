@@ -52,7 +52,9 @@ export async function measureTree(
   // test run as a process is reached by no import, and only the suite shows it.
   const held = measured.filter((one) => one.status !== "none");
   const witnessed = held.length > 0 && held.every((one) => one.status === "passing");
-  if (witnessed && (regression?.newFailures.length ?? 0) === 0 && checks.suiteRuns() <= 1)
+  // A run that was already the whole suite, on this tree, is not made again.
+  const whole = regression?.scope === "suite";
+  if (witnessed && !whole && (regression?.newFailures.length ?? 0) === 0 && checks.suiteRuns() <= 1)
     regression = await checks.suite();
   // A requirement with no check here is the verifier's to judge from what the model maps to it.
   const ready = passing && (regression?.newFailures.length ?? 0) === 0;
