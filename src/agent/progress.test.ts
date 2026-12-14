@@ -100,7 +100,8 @@ describe("a working tree that keeps going back to where it was", () => {
   it("lets a change be undone once and a new one made", async () => {
     const model = scripted([split, joined, edit(one, `${one}\n// a new line`), bash("ls")]);
     const ran = await loopOver(model, oneFile());
-    expect(ran.steps).toBe(3 + stopAt);
+    // The first `ls` after the new change shows something; each one after it shows the same.
+    expect(ran.steps).toBe(4 + stopAt);
     expect(ran.reason).toBe(stalled("a command that printed what the run had already seen"));
   });
 });
@@ -115,7 +116,8 @@ describe("replies in no form", () => {
   it("count toward no progress among other turns that got nowhere", async () => {
     const model = scripted([bash("ls"), "Next I will edit.", bash("ls"), "Next I will edit."]);
     const ran = await loopOver(model, oneFile());
-    expect(ran).toMatchObject({ stop: "no-progress", steps: stopAt });
+    // The first `ls` shows something; the same listing again, and a reply in no form, do not.
+    expect(ran).toMatchObject({ stop: "no-progress", steps: 1 + stopAt });
   });
 });
 

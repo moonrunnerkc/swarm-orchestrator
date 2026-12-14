@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { excerpt } from "./affected-tests.ts";
 import { failureLine, testsTouched } from "./harness-turn.ts";
+import { stopAt } from "./progress.ts";
 import { asksForTests } from "./requirement-record.ts";
 import { authorReply, bash, fixture, noAuthoredCheck, scripted, write } from "./test-doubles.ts";
 
@@ -24,30 +25,23 @@ describe("the harness runs the checks, not the model", () => {
   });
 
   it("ends a run that edits once and then only reads, naming the failing requirement", async () => {
-    const model = scripted([
-      wrong,
-      bash("cat half.mjs"),
-      bash("cat test/half.test.mjs"),
-      bash("grep -n half half.mjs"),
-      bash("ls"),
-      bash("pwd"),
-      bash("ls test"),
-      bash("wc -l half.mjs"),
-    ]);
-    const ran = await (await fixture()).run(model, { maxSteps: 20 });
+    // Reading what a change broke is news for twice the stall's length; the turns after are not.
+    const readsAfterChange = 2 * stopAt;
+    const reads = Array.from({ length: readsAfterChange + 6 }, (_, at) => bash(`echo ${at}`));
+    const model = scripted([wrong, ...reads]);
+    const ran = await (await fixture()).run(model, { maxSteps: 30 });
     expect(ran.stop).toBe("no-progress");
     expect(ran.report.reason).toMatch(
-      /^6 turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result; the last was a command that printed what the run had already seen; R1 still fails: its authored test fails:/,
+      /^6 turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result; the last was a command that printed what the run had already seen; R1 still fails/,
     );
-    expect(ran.report.resources.steps).toBe(7);
+    expect(ran.report.resources.steps).toBe(readsAfterChange + 7);
     // The fourth quiet turn is told so once, with how many are left.
-    expect(model.seen[5]?.at(-1)?.content).toContain(
-      "Your last 4 turns showed nothing new and changed neither the tree",
-    );
-    expect(model.seen[5]?.at(-1)?.content).toContain("2 more such turns end the run.");
-    expect(model.seen[6]?.at(-1)?.content).not.toContain("Your last 4 turns");
+    const told = model.seen[readsAfterChange + 5]?.at(-1)?.content;
+    expect(told).toContain("Your last 4 turns showed nothing new and changed neither the tree");
+    expect(told).toContain("2 more such turns end the run.");
+    expect(model.seen[readsAfterChange + 6]?.at(-1)?.content).not.toContain("Your last 4 turns");
     // In the check's own words, not a guess at what to change.
-    expect(model.seen[5]?.at(-1)?.content).toContain("R1 still fails: its authored test fails:");
+    expect(told).toContain("R1 still fails: its authored test fails:");
     expect(ran.report.resources.harnessChecks).toBeGreaterThan(0);
     expect(ran.report.resources.modelTestCommands).toBe(0);
   });

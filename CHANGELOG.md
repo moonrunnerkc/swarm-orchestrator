@@ -48,6 +48,10 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   a tree of long files the model lost the file it had read a few turns before, read it again,
   and ended runs without an edit. Turns now stay whole while they fit three tenths of the
   context, up to a fixed cap, and never fewer than four.
+- **Reading what a change broke counts as progress, for twelve turns.** After the first change
+  only another change counted, so a run whose edit broke tests that needed updating was ended
+  six turns later while it was still reading them. Past twelve such turns the earlier rule
+  holds.
 - **The reply forms are declared to Ollama as tools.** A model that reasons writes its command
   as a native call whether or not a tool was offered, and with none declared the runtime
   passed on an empty reply or failed to parse what the model wrote, which ended runs on

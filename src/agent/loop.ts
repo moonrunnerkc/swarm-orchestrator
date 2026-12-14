@@ -70,6 +70,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
   let measuredDiff: string | null = options.settled ?? null;
   let checksText: string | null = null;
   let changedOnce = false;
+  let reads = 0;
   let modelTests = 0;
   const turnsBy = new Map<string, number>();
   const result = (stop: StopReason, why: string | null = null): LoopResult => ({
@@ -117,6 +118,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
       const before = measured;
       measured = await measureTree(options.checks, record, diff, measuredDiff);
       measuredDiff = diff;
+      reads = 0;
       checksText = checksNote(measured, before);
       options.log(
         `checks: ${measured.checks.map((one) => `${one.requirement} ${one.status}`).join(", ")}`,
@@ -237,13 +239,13 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
         seen,
         withheld: options.checks?.withheld ?? [],
       });
-      // What a command printed is news until the first change; after it only a change is. An
-      // action that changed nothing (an edit that did not apply, a write the harness undid) is
-      // an attempt answered with why, and news once.
+      // What a command printed is news until the first change, and for twice the stall's
+      // length after each one; past that only a change is. An action that changed nothing (an
+      // edit that did not apply, a write the harness undid) is answered with why, and news once.
       const failed = ran.undone || (parsed.kind === "edit" && ran.fact.decision !== "allowed");
       taken = {
         news:
-          failed || !changedOnce
+          failed || !changedOnce || (parsed.kind === "command" && ++reads <= 2 * stopAt)
             ? `${ran.fact.command}\u0000${ran.comparable}\u0000${failed}`
             : "-",
         what:

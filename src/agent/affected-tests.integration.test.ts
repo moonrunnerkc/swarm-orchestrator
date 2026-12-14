@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { stopAt } from "./progress.ts";
 import { bash, fixture, scripted, write } from "./test-doubles.ts";
 
 /** The purposes of the harness's own check runs, in order, read from the session's ledger. */
@@ -114,23 +115,16 @@ describe("the declared suite runs whole only where a completion is at stake", ()
         "cat > twice.mjs <<'EOF'\nexport const twice = (n) => n * 3;\nEOF",
       ].join("\n"),
     );
-    const model = scripted([
-      breakTwice,
-      bash("cat twice.mjs"),
-      bash("cat half.mjs"),
-      bash("ls"),
-      bash("pwd"),
-      bash("ls test"),
-      bash("git status --short"),
-      bash("wc -l half.mjs"),
-    ]);
+    // Reading after the change is news for twice the stall's length; the six after end the run.
+    const reads = Array.from({ length: 3 * stopAt }, (_, at) => bash(`echo ${at}`));
+    const model = scripted([breakTwice, ...reads]);
     const ran = await (await fixture(modules)).run(model, { maxSteps: 25 });
     expect(ran.stop).toBe("no-progress");
     expect(ran.report.reason).toBe(
       "6 turns in a row showed nothing new and changed neither the tree, the requirements nor any check's result; the last was a command that printed what the run had already seen; every requirement's checks pass, and the change breaks tests that passed at the base: test/twice.test.mjs::twice holds",
     );
     // The nudge before it says the same.
-    expect(model.seen[5]?.at(-1)?.content).toContain(
+    expect(model.seen[2 * stopAt + 5]?.at(-1)?.content).toContain(
       "The change breaks tests that passed at the base: test/twice.test.mjs::twice holds.",
     );
   });
