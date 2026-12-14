@@ -14,7 +14,7 @@ export const commandDefinitions: readonly CommandDefinition[] = [
   {
     name: "run",
     syntax:
-      'run "<task>" [--model <name>|auto] [--endpoint <url>] [--context <tokens>] [--max-steps <n>] [--max-tokens <n>] [--turn-tokens <n>] [--max-minutes <n>] [--approve ask|auto] [--host [--linked-dependencies]] [--no-apply] [--authorize-behavior-change] [--review] [--profile <name>|--no-record] [--require "<words of the task>"]... [--accept [R<n>=|keep=]<path>]... [--accept-cmd [R<n>=|keep=]<command>]... [--accept-authored|--review-checks|--write-checks <dir>] [--security <obligation>]... [--no-security <obligation>]... [--security-check <file>]',
+      'run "<task>" [--model <name>|auto] [--endpoint <url>] [--context <tokens>] [--max-steps <n>] [--max-tokens <n>] [--turn-tokens <n>] [--max-minutes <n>] [--approve ask|auto] [--host [--linked-dependencies]] [--no-apply] [--authorize-behavior-change] [--review] [--profile <name>|--no-record] [--require "<words of the task>"]... [--one-requirement] [--accept [R<n>=|keep=]<path>]... [--accept-cmd [R<n>=|keep=]<command>]... [--accept-authored|--review-checks|--write-checks <dir>] [--security <obligation>]... [--no-security <obligation>]... [--security-check <file>]',
     description:
       "make the change, check each requirement, and report what is complete and what is not",
   },

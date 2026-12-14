@@ -61,7 +61,8 @@ Already have a test that fails today and should pass when the work is done? Pass
 
 A task that lists several things, one per bullet or number, gets one requirement per item, and
 each needs a check of its own. Set a phrase of the task apart the same way with
-`--require "<its words>"`.
+`--require "<its words>"`. A report pasted whole lists steps, versions and alternatives that
+are not each a requirement: `--one-requirement` holds such a task as one.
 
 ## Your conventions and security checks
 

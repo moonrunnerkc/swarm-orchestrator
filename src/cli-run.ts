@@ -78,6 +78,7 @@ export async function run(args: readonly string[], signal?: AbortSignal): Promis
       profile: { type: "string" },
       "no-record": { type: "boolean" },
       require: { type: "string", multiple: true },
+      "one-requirement": { type: "boolean" },
       accept: { type: "string", multiple: true },
       "accept-cmd": { type: "string", multiple: true },
       "accept-authored": { type: "boolean" },
@@ -95,7 +96,7 @@ export async function run(args: readonly string[], signal?: AbortSignal): Promis
       "--linked-dependencies needs --host: a container never runs on the workspace's installed dependencies",
     );
   }
-  const set = obligationsOf(task, values.require ?? []);
+  const set = obligationsOf(task, values.require ?? [], values["one-requirement"] !== true);
   if (set.refused.length > 0) throw new UsageError(set.refused.join("; "));
   const workspace = resolve(values.workspace ?? process.cwd());
   // swarm.toml is optional: without one, the model is discovered and the defaults below apply.

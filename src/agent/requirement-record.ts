@@ -96,14 +96,17 @@ const listItem = /^[ \t]*(?:[-*\u2022]|\d{1,2}[.)]|\([a-z0-9]{1,2}\)|[a-z]\))[ \
  * the task holds (two or more lines opening with a bullet or a number), then each quote given
  * with `--require`. A quote the task does not hold is refused: an obligation is the user's
  * wording, never a paraphrase of it. Prose is not split: what a sentence asks for is not
- * something code can read, and R1 holds the whole task either way.
+ * something code can read, and R1 holds the whole task either way. Nor is a list read where the
+ * user says the task is one requirement: a report pasted whole lists steps, versions and
+ * alternatives, and held as requirements those contradict each other.
  */
 export function obligationsOf(
   task: string,
   quotes: readonly string[] = [],
+  lists = true,
 ): { readonly obligations: string[]; readonly refused: string[] } {
   const items = task.split("\n").flatMap((line) => listItem.exec(line)?.[1]?.trim() ?? []);
-  const found = items.length >= 2 ? items : [];
+  const found = lists && items.length >= 2 ? items : [];
   const refused: string[] = [];
   const whole = normalize(task);
   for (const quote of quotes) {

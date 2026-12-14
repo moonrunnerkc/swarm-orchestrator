@@ -205,6 +205,9 @@ describe("the parts of the task the user set apart", () => {
   it("does not split prose, or take one bullet for a list", () => {
     expect(obligationsOf(task).obligations).toEqual([]);
     expect(obligationsOf("Fix the parser.\n- see issue 12").obligations).toEqual([]);
+    // Nor where the task is said to be one requirement; a quote is still set apart.
+    expect(obligationsOf(listed, [], false).obligations).toEqual([]);
+    expect(obligationsOf(listed, ["add a --json option"], false).obligations).toHaveLength(1);
   });
 
   it("takes a --require quote the task holds, and refuses a paraphrase or the whole task", () => {

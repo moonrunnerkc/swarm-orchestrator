@@ -33,6 +33,7 @@ Requirements and checks:
 | Option | Meaning |
 | --- | --- |
 | `--require "<words of the task>"` | Set a phrase of the task apart as a required requirement of its own. Repeatable. Must quote the task. |
+| `--one-requirement` | Hold the task as one requirement even where it holds a list: for a report pasted whole, whose lists are steps, versions and alternatives. `--require` still sets a phrase apart. |
 | `--accept [R<n>=\|keep=]<path>` | Your test file, directory, or JSON array of structure claims. Witnesses R1 unless named. Repeatable. |
 | `--accept-cmd [R<n>=\|keep=]<command>` | Your check as a command. Repeatable. |
 | `--write-checks <dir>` | Draft the checks, a security binding included, into a directory outside the repository and stop. The default where no terminal is attached. |
