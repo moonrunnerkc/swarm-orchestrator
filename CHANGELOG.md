@@ -55,7 +55,8 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   already the whole suite on a tree is not repeated for its completion.
 - **A reply the runtime's parser rejects part way is an unreadable reply.** Ollama reports a
   reply it could not parse as a tool call in more than one wording; one of them ended the run
-  as a failed endpoint. Any error that ends a reply already under way is now told to the model.
+  as a failed endpoint. Any error that ends a reply already under way is now told to the model,
+  and so is the parser's own error under any status: it answers 500 where it sent nothing.
 - **Time is held back for the final verification a slow suite needs.** A fixed two minutes was
   held back until a verification had been timed, and a suite that takes minutes is verified in
   several times that, so a run that used its turns was stopped at the wall mid-verification

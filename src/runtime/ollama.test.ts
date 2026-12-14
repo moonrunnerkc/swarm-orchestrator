@@ -74,6 +74,8 @@ describe("Ollama's native chat", () => {
     expect((await begun.chat.complete([], turn)).content).toBe(
       `(the runtime could not read this reply: ${xml})`,
     );
+    const unsent = client([{ status: 500, text: JSON.stringify({ error: xml }) }]);
+    expect((await unsent.chat.complete([], turn)).content).toContain("could not read this reply");
     const failed = client([{ status: 200, text: JSON.stringify({ error: "model not found" }) }]);
     await expect(failed.chat.complete([], turn)).rejects.toThrow("model not found");
   });

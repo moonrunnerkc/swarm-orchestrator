@@ -198,8 +198,9 @@ export function ollamaChat(options: {
     // more than one way, so an error that ends a reply already under way is read the same.
     const begun = read.content.length + read.thinking.length > 0;
     const error = read.last?.error;
-    const unread =
-      response.status === 200 && error !== undefined && (begun || /tool call/i.test(error));
+    // Its parser's own words mark it under any status: it answers 500 where nothing was sent.
+    const parser = /tool call|XML syntax error/i.test(error ?? "");
+    const unread = error !== undefined && (parser || (response.status === 200 && begun));
     if (unread)
       return {
         content: `(the runtime could not read this reply: ${read.last?.error})`,
