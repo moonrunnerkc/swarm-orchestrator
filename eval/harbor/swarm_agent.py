@@ -78,7 +78,9 @@ class SwarmAgent(BaseInstalledAgent):
         # container daemon inside it, so the run is on its host and uses what is installed.
         command = (
             f". $HOME/.nvm/nvm.sh >/dev/null 2>&1; {_SNAPSHOT}; {server}"
+            # The instruction is an issue pasted whole: its lists are steps and alternatives.
             f"--model {shlex.quote(model)} --host --linked-dependencies --approve auto --accept-authored "
+            "--one-requirement "
             f"--context 65536 --no-record --max-minutes 45 --max-steps {shlex.quote(steps)}; "
             # A budget stop exits nonzero, which is an outcome here rather than a harness error.
             'echo "swarm-exit $?"'
