@@ -194,6 +194,7 @@ export async function runAgent(options: RunOptions): Promise<RunReport> {
                 ),
               verify: verifier.tree,
               checks: gate.checks,
+              baseChecks: gate.user.length === 0,
               turnTokens: options.turnTokens,
               turnTime: () =>
                 turnTime(deadline, verifier, gate?.checks.suiteMs() ?? 0, options.maxWallMs),

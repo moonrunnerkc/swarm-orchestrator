@@ -4,6 +4,7 @@ import { createConversation } from "./conversation.ts";
 import { commandExchange, noteExchange } from "./exchange.ts";
 import { circlingNote } from "./findings.ts";
 import {
+  baseChecksNote,
   checksNote,
   failureLine,
   focusOf,
@@ -86,6 +87,8 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
     modelTestCommands: modelTests,
   });
 
+  if (options.checks && options.baseChecks)
+    checksText = await baseChecksNote(options.checks, record);
   while (true) {
     if (steps >= options.maxSteps) return result("step-budget");
     const spent = usage.inputTokens + usage.outputTokens;

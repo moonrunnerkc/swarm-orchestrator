@@ -48,6 +48,10 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   a tree of long files the model lost the file it had read a few turns before, read it again,
   and ended runs without an edit. Turns now stay whole while they fit three tenths of the
   context, up to a fixed cap, and never fewer than four.
+- **The model sees what its checks print before its first change.** They were shown only after
+  a change, so a model that had made none was left to guess which reading of the task its
+  checks took, and spent its turns on the guess. A check the user supplied stays held out
+  until a change, as before.
 - **The model is told not to fetch the project's other releases, repository or pull requests.**
   On a task about a published project a reasoning model spent its turns downloading later
   releases and the upstream change to read the answer.

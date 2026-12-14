@@ -13,6 +13,16 @@ describe("the harness runs the checks, not the model", () => {
   // A model can edit the source once, run no test, then repeat the same reads until the
   // read-loop stop. Here the checks run after the edit, and the third turn that changes nothing
   // ends the run naming the requirement still failing.
+  // Shown its checks only after a change, a model that has made none is left to guess which
+  // reading of the task they took.
+  it("shows what the authored check prints before the first change", async () => {
+    const model = scripted([bash("cat half.mjs")]);
+    await (await fixture()).run(model, { maxSteps: 1 });
+    const first = model.seen[0]?.at(-1)?.content ?? "";
+    expect(first).toContain("Checks the harness ran on the tree before any change");
+    expect(first).toContain("- R1: failing\n  its authored test fails:");
+  });
+
   it("ends a run that edits once and then only reads, naming the failing requirement", async () => {
     const model = scripted([
       wrong,

@@ -124,6 +124,23 @@ export function checksNote(now: Measured, before: Measured | null): string {
 const indent = (text: string) => text.split("\n").map((line) => `  ${line}`);
 
 /**
+ * What each requirement's independent checks print before any change, where one fails: what
+ * they hold the work to. Shown only after a change, a model that has yet to make one is left
+ * to guess which reading of the task its checks took, and spends its turns on the guess.
+ */
+export async function baseChecksNote(
+  checks: TurnChecks,
+  record: RequirementRecord,
+): Promise<string | null> {
+  const failing = (await checks.requirements(record)).filter((one) => one.status === "failing");
+  if (failing.length === 0) return null;
+  return [
+    "Checks the harness ran on the tree before any change; they run again after each one:",
+    ...failing.flatMap((one) => [`- ${one.requirement}: failing`, ...indent(one.detail)]),
+  ].join("\n");
+}
+
+/**
  * A stop for want of progress or turns says which requirement was left failing and why, from
  * the harness's last measure, or that its check fails at the base where nothing changed it.
  */

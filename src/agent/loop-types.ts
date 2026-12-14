@@ -41,6 +41,8 @@ export interface LoopOptions {
   readonly verify: (record: RequirementRecord) => Promise<Verification>;
   /** The harness's own checks of the tree after every change; null runs none (a test's loop). */
   readonly checks?: TurnChecks | null;
+  /** Show what the checks print before any change. Not a user's: those are held out till one. */
+  readonly baseChecks?: boolean;
   readonly maxSteps: number;
   readonly maxTokens: number;
   /** The completion cap of one turn; a turn never asks for more than the run has left. */
