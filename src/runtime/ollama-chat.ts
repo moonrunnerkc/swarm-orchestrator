@@ -194,8 +194,12 @@ export function ollamaChat(options: {
     }
     const read = readStream(response.text);
     // The runtime could not read the model's output as the tool call it took it for: a reply
-    // in no form, which the model is told, and not a failure of the endpoint.
-    const unread = response.status === 200 && /tool call/i.test(read.last?.error ?? "");
+    // in no form, which the model is told, and not a failure of the endpoint. It says so in
+    // more than one way, so an error that ends a reply already under way is read the same.
+    const begun = read.content.length + read.thinking.length > 0;
+    const error = read.last?.error;
+    const unread =
+      response.status === 200 && error !== undefined && (begun || /tool call/i.test(error));
     if (unread)
       return {
         content: `(the runtime could not read this reply: ${read.last?.error})`,

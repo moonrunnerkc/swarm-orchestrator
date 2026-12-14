@@ -63,6 +63,17 @@ describe("Ollama's native chat", () => {
     const { chat } = client([{ status: 200, text: JSON.stringify({ error }) }]);
     const reply = await chat.complete([], turn);
     expect(reply.content).toBe(`(the runtime could not read this reply: ${error})`);
+    // The runtime's parser fails in other words too: what marks it is a reply already begun.
+    const xml = "XML syntax error on line 68: element <function> closed by </parameter>";
+    const begun = client([
+      {
+        status: 200,
+        text: `${JSON.stringify({ message: { thinking: "Edit the file." } })}\n${JSON.stringify({ error: xml })}\n`,
+      },
+    ]);
+    expect((await begun.chat.complete([], turn)).content).toBe(
+      `(the runtime could not read this reply: ${xml})`,
+    );
     const failed = client([{ status: 200, text: JSON.stringify({ error: "model not found" }) }]);
     await expect(failed.chat.complete([], turn)).rejects.toThrow("model not found");
   });
