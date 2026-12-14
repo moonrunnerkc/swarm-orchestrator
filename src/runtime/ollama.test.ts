@@ -58,6 +58,24 @@ describe("Ollama's native chat", () => {
     );
   });
 
+  it("reads a native call named for an edit form, the file on its first line, as that block", async () => {
+    const body = "src/a.py\n<<<<<<< SEARCH\nx = 1\n=======\nx = 2\n>>>>>>> REPLACE";
+    const call = (name: string, given: Record<string, unknown>) => ({
+      status: 200,
+      text: `${JSON.stringify({ message: { content: "", tool_calls: [{ function: { name, arguments: given } }] }, done: true })}\n`,
+    });
+    const edited = await client([call("edit", { edit: body })]).chat.complete([], turn);
+    expect(edited.content).toBe(
+      "```edit src/a.py\n<<<<<<< SEARCH\nx = 1\n=======\nx = 2\n>>>>>>> REPLACE\n```",
+    );
+    // With no file named there is no block to make: the model sees what it sent.
+    const unnamed = await client([call("edit", { edit: "<<<<<<< SEARCH\nx = 1" })]).chat.complete(
+      [],
+      turn,
+    );
+    expect(unnamed.content).toMatch(/^edit \{"edit":/);
+  });
+
   it("takes output the runtime could not read as a tool call for a reply in no form, not an endpoint failure", async () => {
     const error = "invalid Inkling2 tool call: invalid character '}' after top-level value";
     const { chat } = client([{ status: 200, text: JSON.stringify({ error }) }]);

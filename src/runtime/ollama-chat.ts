@@ -59,15 +59,25 @@ type Call = NonNullable<NonNullable<Chunk["message"]>["tool_calls"]>[number];
 /**
  * A native tool call as the text the reply forms are read from. The runtime takes a call out of
  * the reply's text even where no tool was offered, so the turn would otherwise read as empty. A
- * call that carries one shell command is that command's bash block; any other is shown as it
- * was made, which follows no reply form, so the model is told the forms and sees what it sent.
+ * call that carries one shell command is that command's bash block, and one named for an edit
+ * form that carries the block's text, its file on the first line, is that block; any other is
+ * shown as it was made, which follows no reply form, so the model is told the forms and sees
+ * what it sent.
  */
 function callText(call: Call): string {
   const { name, arguments: given } = call.function;
-  const command = given.command ?? given.cmd;
-  return typeof command === "string" && Object.keys(given).length === 1
-    ? `\`\`\`bash\n${command}\n\`\`\``
-    : `${name} ${JSON.stringify(given)}`;
+  const only = Object.keys(given).length === 1 ? Object.values(given)[0] : undefined;
+  const fence = (form: string, body: string) => {
+    const ticks = body.includes("```") ? "````" : "```";
+    return `${ticks}${form}\n${body}\n${ticks}`;
+  };
+  if (typeof only === "string" && ("command" in given || "cmd" in given))
+    return fence("bash", only);
+  if (typeof only === "string" && (name === "edit" || name === "write")) {
+    const [path = "", ...rest] = only.split("\n");
+    if (/^\S+$/.test(path) && rest.length > 0) return fence(`${name} ${path}`, rest.join("\n"));
+  }
+  return `${name} ${JSON.stringify(given)}`;
 }
 
 /** A streamed reply so far: its text, its reasoning, and the last whole line, which ends it. */

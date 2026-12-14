@@ -48,6 +48,9 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   a tree of long files the model lost the file it had read a few turns before, read it again,
   and ended runs without an edit. Turns now stay whole while they fit three tenths of the
   context, up to a fixed cap, and never fewer than four.
+- **An edit sent as a native tool call is read as the edit.** A call named `edit` or `write`
+  that carries the block's text, the file on its first line, was shown back as a reply in no
+  form, and a model that kept sending its edit that way never changed the tree.
 - **The model sees what its checks print before its first change.** They were shown only after
   a change, so a model that had made none was left to guess which reading of the task its
   checks took, and spent its turns on the guess. A check the user supplied stays held out
