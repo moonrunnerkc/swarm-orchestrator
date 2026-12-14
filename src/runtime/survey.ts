@@ -1,6 +1,6 @@
 import { eligibility } from "./capacity.ts";
 import { listOllama, ollamaBase, ollamaVersion } from "./ollama.ts";
-import { ollamaChat, thinkingAgainFor, thinkingFor } from "./ollama-chat.ts";
+import { ollamaChat, thinkingFor } from "./ollama-chat.ts";
 import { describeRecord } from "./outcomes.ts";
 import { type ProbeResult, probeModel } from "./probe.ts";
 import { cachedProbe, type ModelRecord, modelRecord, withProbe } from "./profile.ts";
@@ -67,7 +67,6 @@ export async function surveyModels(input: {
           model: model.name,
           contextTokens: input.contextTokens,
           think: thinkingFor(model.thinking),
-          ...thinkingAgainFor(model.thinking),
           keepAlive: "0",
         }),
         input.contextTokens,

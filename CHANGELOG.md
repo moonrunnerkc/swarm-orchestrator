@@ -48,6 +48,14 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   a tree of long files the model lost the file it had read a few turns before, read it again,
   and ended runs without an edit. Turns now stay whole while they fit three tenths of the
   context, up to a fixed cap, and never fewer than four.
+- **The reply forms are declared to Ollama as tools.** A model that reasons writes its command
+  as a native call whether or not a tool was offered, and with none declared the runtime
+  passed on an empty reply or failed to parse what the model wrote, which ended runs on
+  unreadable replies. A call is a carrier only: it becomes the fenced block the reply forms are
+  read from and goes through the same chokepoint. A reply held to a schema declares none.
+  The edit tool takes the file, the passage and its replacement apart, and the harness puts the
+  block's markers on, so a call cannot leave them off. With the forms declared a call is no
+  longer taken out of the reply unseen, so a turn that arrived empty is no longer sent again.
 - **An edit sent as a native tool call is read as the edit.** A call named `edit` or `write`
   that carries the block's text, the file on its first line, was shown back as a reply in no
   form, and a model that kept sending its edit that way never changed the tree.
@@ -94,8 +102,7 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   call out of the reply even when the request offers no tool, so the turn arrived empty, and a
   call it could not parse failed the turn and ended the run. A call that carries one shell
   command is now read as that command; any other, and one the runtime could not parse, is a
-  reply in no form, which the model is told. A turn the runtime generated and passed on none
-  of is sent once more at the `low` thinking level.
+  reply in no form, which the model is told.
 - The documented local model is `qwen4`.
 - **One rule decides that a run is going nowhere.** Seven separate rules, each with its own
   count and limit, are one: a turn makes progress when it leaves the tree, the requirements, a

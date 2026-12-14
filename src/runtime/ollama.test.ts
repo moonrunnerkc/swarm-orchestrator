@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Post } from "../agent/model.ts";
-import { ollamaChat, thinkingAgainFor, thinkingFor } from "./ollama-chat.ts";
+import { ollamaChat, thinkingFor } from "./ollama-chat.ts";
 
 const turn = { maxTokens: 100 };
 const hangUp = () => Object.assign(new Error("socket hang up"), { code: "ECONNRESET" });
@@ -58,24 +58,6 @@ describe("Ollama's native chat", () => {
     );
   });
 
-  it("reads a native call named for an edit form, the file on its first line, as that block", async () => {
-    const body = "src/a.py\n<<<<<<< SEARCH\nx = 1\n=======\nx = 2\n>>>>>>> REPLACE";
-    const call = (name: string, given: Record<string, unknown>) => ({
-      status: 200,
-      text: `${JSON.stringify({ message: { content: "", tool_calls: [{ function: { name, arguments: given } }] }, done: true })}\n`,
-    });
-    const edited = await client([call("edit", { edit: body })]).chat.complete([], turn);
-    expect(edited.content).toBe(
-      "```edit src/a.py\n<<<<<<< SEARCH\nx = 1\n=======\nx = 2\n>>>>>>> REPLACE\n```",
-    );
-    // With no file named there is no block to make: the model sees what it sent.
-    const unnamed = await client([call("edit", { edit: "<<<<<<< SEARCH\nx = 1" })]).chat.complete(
-      [],
-      turn,
-    );
-    expect(unnamed.content).toMatch(/^edit \{"edit":/);
-  });
-
   it("takes output the runtime could not read as a tool call for a reply in no form, not an endpoint failure", async () => {
     const error = "invalid Inkling2 tool call: invalid character '}' after top-level value";
     const { chat } = client([{ status: 200, text: JSON.stringify({ error }) }]);
@@ -96,32 +78,6 @@ describe("Ollama's native chat", () => {
     expect((await unsent.chat.complete([], turn)).content).toContain("could not read this reply");
     const failed = client([{ status: 200, text: JSON.stringify({ error: "model not found" }) }]);
     await expect(failed.chat.complete([], turn)).rejects.toThrow("model not found");
-  });
-
-  it("sends a turn once more, a level up, when the runtime generated a reply and passed on none of it", async () => {
-    const swallowed = {
-      status: 200,
-      text: JSON.stringify({ message: { content: "" }, eval_count: 195, done_reason: "stop" }),
-    };
-    const levels: unknown[] = [];
-    const post: Post = async (_url, _headers, body) => {
-      levels.push(JSON.parse(body).think);
-      return levels.length === 1 ? swallowed : answered;
-    };
-    const base = { base: "http://localhost:11434", model: "q", contextTokens: 8192, post };
-    const chat = ollamaChat({ ...base, think: "minimal", thinkAgain: "low" });
-    expect(await chat.complete([], turn)).toMatchObject({
-      content: "```bash\nls\n```",
-      retries: 1,
-    });
-    expect(levels).toEqual(["minimal", "low"]);
-    expect(chat.pins).toMatchObject({ think: "minimal", thinkAgain: "low" });
-    // A model with no higher level keeps the empty reply, which the loop reads as formless.
-    levels.length = 0;
-    const plain = ollamaChat({ ...base, think: "minimal" });
-    expect((await plain.complete([], turn)).content).toBe("");
-    expect(thinkingAgainFor([false, "minimal", "low"])).toEqual({ thinkAgain: "low" });
-    expect(thinkingAgainFor([false, "low", "high"])).toEqual({});
   });
 
   it("says how to start Ollama when it went away during a turn", async () => {
@@ -247,6 +203,10 @@ describe("Ollama's native chat", () => {
     });
     expect(bodies[1]).toMatchObject({ options: { temperature: 0.7, seed: 0 } });
     expect(bodies[1]).not.toHaveProperty("format");
+    // The reply forms are declared as tools, so a native call arrives whole; a draft is text.
+    const tools = (bodies[1]?.tools ?? []) as { function: { name: string } }[];
+    expect(tools.map((one) => one.function.name)).toEqual(["bash", "edit", "write"]);
+    expect(bodies[0]).not.toHaveProperty("tools");
     expect(chat.pins).toEqual({
       digest: "abc",
       num_ctx: 65_536,

@@ -7,6 +7,7 @@ import {
   type Post,
   sampledTemperature,
 } from "../agent/model.ts";
+import { callText, replyTools } from "./reply-tools.ts";
 
 /** What every request pins beside the context size, so the same run can be asked for again. */
 const sampling = { temperature: 0, top_p: 1, seed: 0 } as const;
@@ -24,12 +25,6 @@ export const thinkingFor = (declared: readonly (string | boolean)[] | undefined)
     : declared?.includes("low") === true
       ? "low"
       : false;
-
-/** The level above `minimal`, for a turn whose reply the runtime dropped at it. */
-export const thinkingAgainFor = (
-  declared: readonly (string | boolean)[] | undefined,
-): { readonly thinkAgain?: string } =>
-  declared?.includes("minimal") === true && declared.includes("low") ? { thinkAgain: "low" } : {};
 
 const chunkSchema = z.object({
   message: z
@@ -55,30 +50,6 @@ const chunkSchema = z.object({
 });
 type Chunk = z.infer<typeof chunkSchema>;
 type Call = NonNullable<NonNullable<Chunk["message"]>["tool_calls"]>[number];
-
-/**
- * A native tool call as the text the reply forms are read from. The runtime takes a call out of
- * the reply's text even where no tool was offered, so the turn would otherwise read as empty. A
- * call that carries one shell command is that command's bash block, and one named for an edit
- * form that carries the block's text, its file on the first line, is that block; any other is
- * shown as it was made, which follows no reply form, so the model is told the forms and sees
- * what it sent.
- */
-function callText(call: Call): string {
-  const { name, arguments: given } = call.function;
-  const only = Object.keys(given).length === 1 ? Object.values(given)[0] : undefined;
-  const fence = (form: string, body: string) => {
-    const ticks = body.includes("```") ? "````" : "```";
-    return `${ticks}${form}\n${body}\n${ticks}`;
-  };
-  if (typeof only === "string" && ("command" in given || "cmd" in given))
-    return fence("bash", only);
-  if (typeof only === "string" && (name === "edit" || name === "write")) {
-    const [path = "", ...rest] = only.split("\n");
-    if (/^\S+$/.test(path) && rest.length > 0) return fence(`${name} ${path}`, rest.join("\n"));
-  }
-  return `${name} ${JSON.stringify(given)}`;
-}
 
 /** A streamed reply so far: its text, its reasoning, and the last whole line, which ends it. */
 function readStream(text: string): {
@@ -125,11 +96,6 @@ export function ollamaChat(options: {
   readonly digest?: string;
   readonly contextTokens: number;
   readonly think?: string | false;
-  /**
-   * The level a turn is sent at once more when the runtime generated a reply and passed on
-   * none of it, which it does to some replies at a model's lowest level.
-   */
-  readonly thinkAgain?: string;
   /** How long Ollama keeps the model loaded after a turn; "0" unloads it at once. */
   readonly keepAlive?: string;
   readonly post?: Post;
@@ -138,22 +104,21 @@ export function ollamaChat(options: {
   const send = options.post ?? nodePost;
   const url = `${options.base}/api/chat`;
   const think = options.think ?? false;
-  const again = options.thinkAgain;
-  const once: (
-    level: string | false,
-    ...turn: Parameters<ModelClient["complete"]>
-  ) => ReturnType<ModelClient["complete"]> = async (
-    level,
+  const complete: ModelClient["complete"] = async (
     messages,
     { signal, maxTokens, sampled, seed, until, schema },
   ) => {
+    // A reply held to a schema is drafted, not deliberated: above `minimal` the reasoning can
+    // take the whole turn before the first brace, and the draft never arrives.
+    const level = schema !== undefined && think !== "minimal" ? false : think;
     const body = JSON.stringify({
       model: options.model,
       messages,
       stream: true,
       think: level,
       keep_alive: options.keepAlive ?? "10m",
-      ...(schema === undefined ? {} : { format: schema }),
+      // A reply held to a schema is text; any other may come as a call of a declared form.
+      ...(schema === undefined ? { tools: replyTools } : { format: schema }),
       options: {
         ...sampling,
         num_ctx: options.contextTokens,
@@ -256,17 +221,7 @@ export function ollamaChat(options: {
       ...sampling,
       think,
       thinkSchema: think === "minimal" ? think : false,
-      ...(again === undefined ? {} : { thinkAgain: again }),
     },
-    async complete(messages, turn) {
-      // A reply held to a schema is drafted, not deliberated: above `minimal` the reasoning can
-      // take the whole turn before the first brace, and the draft never arrives.
-      const drafted = turn.schema !== undefined && think !== "minimal";
-      const first = await once(drafted ? false : think, messages, turn);
-      const swallowed = first.content.length === 0 && (first.outputTokens ?? 0) > 0;
-      if (again === undefined || !swallowed) return first;
-      const second = await once(again, messages, turn);
-      return { ...second, retries: first.retries + second.retries + 1 };
-    },
+    complete,
   };
 }
