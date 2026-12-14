@@ -7,7 +7,7 @@
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { examplesTable, impossibleTable } from "./report-sections.mjs";
+import { examplesTable, impossibleTable, upstreamTable } from "./report-sections.mjs";
 import { mcnemar, wilson } from "./stats.mjs";
 
 const root = resolve(import.meta.dirname, "..");
@@ -233,6 +233,15 @@ export function renderPage() {
       armTable(mine),
       "",
     );
+    const upstream = upstreamTable(mine);
+    if (upstream !== null) {
+      page.push(
+        "A task here is a past issue of a public project, so its answer is published. This counts the trials whose own record shows the agent fetching the project's upstream: a later release from the package index, the repository, its pull requests or its issues. It is a pattern read over what each agent left, stored in each row as `upstream` (`eval/upstream.mjs`), and it changes no score above: a pass after such a fetch is counted there as the benchmark judged it.",
+        "",
+        upstream,
+        "",
+      );
+    }
     const endings = endingTable(mine);
     if (endings !== null) {
       page.push(

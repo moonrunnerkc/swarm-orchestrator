@@ -60,3 +60,25 @@ export function examplesTable(result) {
   }
   return lines.join("\n");
 }
+
+/**
+ * Per arm, the trials whose record shows the agent fetching the task project's upstream (a
+ * later release, the repository, its pull requests or issues), and how many of those the
+ * benchmark passed. Null where no row was read for it.
+ */
+export function upstreamTable(rows) {
+  const read = rows.filter((row) => Array.isArray(row.upstream));
+  if (read.length === 0) return null;
+  const arms = [...new Set(read.map((row) => row.arm))].sort();
+  return [
+    "| Arm | Trials read | Fetched upstream | Passed | Passed after fetching upstream | Tasks that fetched |",
+    "| --- | ---: | ---: | ---: | ---: | --- |",
+    ...arms.map((arm) => {
+      const mine = read.filter((row) => row.arm === arm);
+      const fetched = mine.filter((row) => row.upstream.length > 0);
+      const passed = (list) => list.filter((row) => row.pass === true).length;
+      const tasks = fetched.map((row) => `${row.task}${row.pass === true ? " (passed)" : ""}`);
+      return `| ${arm} | ${mine.length} | ${fetched.length} | ${passed(mine)} | ${passed(fetched)} | ${tasks.join(", ") || "none"} |`;
+    }),
+  ].join("\n");
+}

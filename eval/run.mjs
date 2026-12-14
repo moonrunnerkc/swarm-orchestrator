@@ -30,6 +30,7 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { evaluationRows, writeReport } from "./report.mjs";
 import { startStubModel } from "./stub-model.mjs";
+import { trialText, upstreamFetches } from "./upstream.mjs";
 
 /**
  * The model every arm of the frozen evaluation points at. It lived in the repository's
@@ -307,6 +308,9 @@ async function main() {
       if (trialDir !== undefined && existsSync(swarmOutput)) {
         Object.assign(row, swarmOutcome(readFileSync(swarmOutput, "utf8")));
       }
+      // Whether the agent fetched the task project's upstream, where its answer is published.
+      if (trialDir !== undefined)
+        row.upstream = upstreamFetches(trialText(join(jobDir, trialDir, "agent")), task);
       appendFileSync(join(results, `${armName}.jsonl`), `${JSON.stringify(row)}\n`);
       process.stderr.write(
         `${suite} ${armName} ${task}: pass ${row.pass} reward ${row.reward} ${row.wallSeconds}s tokens ${row.tokens}${row.error ? ` error ${row.error}` : ""}\n`,
