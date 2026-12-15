@@ -50,6 +50,7 @@ describe("the failing cases a run names", () => {
       "",
       "=".repeat(70),
       "FAIL: test_bad (queries.test_x.SwarmTests)",
+      "Control: a case with a docstring has its first line printed here.",
       rule,
       "Traceback (most recent call last):",
       "AssertionError: 0 != 3 : three wanted",
