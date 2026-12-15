@@ -53,6 +53,9 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   pytest all the same. Where pytest is not installed the check could never pass, and the run
   could not finish. Such a script is now run with the test's dotted module, the checkout first
   on the path, and its failures are read from unittest's report.
+- **A fix's check that crashes on its own mistake is refused where the task is about a crash
+  too.** Wording that named any error let through a check that raised before asserting, whatever
+  it raised. It is let through now only where what it raises names something the task does.
 - **A check whose runner is not installed is refused.** `No module named pytest` from the
   interpreter was read as the check failing at the base, which is what a fix's check should do.
 - **A long reply no longer costs the run its memory.** The streamed reply was read whole again

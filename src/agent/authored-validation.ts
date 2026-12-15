@@ -45,14 +45,14 @@ const crashWords = /\b(?:rais|throw|crash|exception|error|traceback)/i;
 /**
  * Why a fix's check fails at the base for no reason the fix removes: the code raised before any
  * assertion ran (a check that builds its inputs wrongly fails on every tree), and the wording
- * names no crash for the fix to remove. Null where it fails on an assertion, as it should.
- * A check that builds an object without a field the code reads raises the same AttributeError
- * under every correct fix.
+ * names no such crash for the fix to remove. Null where it fails on an assertion, as it should.
  */
 export function raisedNotAsserted(output: string, task: string): string | null {
   if (assertion.test(output)) return null;
   const errors = [...new Set([...output.matchAll(raised)].map((match) => match[1] ?? ""))];
-  if (errors.length === 0 || crashWords.test(task)) return null;
+  // A crash the wording names is the fix's to remove; one that names nothing of the task's is not it.
+  if (errors.length === 0 || (crashWords.test(task) && foreignError(output, task) === null))
+    return null;
   const line =
     output.split("\n").find((one) => errors.some((name) => one.includes(`${name}:`))) ?? "";
   return line.trim().replace(/^E\s+/, "").slice(0, 300);
@@ -87,7 +87,7 @@ const errorLine = /\b([A-Z]\w*(?:Error|Exception))(?: \[\w+\])?: ([^\n]*)/g;
 export function foreignError(output: string, task: string): string | null {
   for (const match of output.matchAll(errorLine)) {
     const [line, type = "", message = ""] = match;
-    if (/^Assertion/.test(type)) continue;
+    if (/^Assertion/.test(type) || (type.length > 5 && task.includes(type))) continue;
     if (namesNothing(message, task)) return line.trim().slice(0, 300);
   }
   return null;

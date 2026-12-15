@@ -77,6 +77,13 @@ describe("a fix's check that raises before it asserts", () => {
     );
   });
 
+  it("is named where the task is about a crash and this one names nothing of the task's", () => {
+    const own = "AttributeError: type object 'CustomUser' has no attribute 'objects'";
+    const task = "Count with a Case condition and distinct=True produces a query syntax error";
+    expect(raisedNotAsserted(own, task)).toBe(own);
+    expect(raisedNotAsserted('OperationalError: near "WHEN": syntax error', task)).toBeNull();
+  });
+
   it("is not, where an assertion fails or the task is about the crash", () => {
     expect(raisedNotAsserted(`${pytest}\nE       assert False`, "x")).toBeNull();
     expect(raisedNotAsserted("AssertionError [ERR_ASSERTION]: 4 !== 2", "x")).toBeNull();
