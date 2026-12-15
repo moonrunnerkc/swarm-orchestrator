@@ -64,13 +64,10 @@ export function classifyValue(value: string): ValueVerdict {
  * The name is any letter, not any Latin letter, so that a name a reader reads as a credential
  * reaches the fold in `wordsOf` rather than failing to match here.
  *
- * Two details keep one match from hiding the next, which is how a credential used to travel
- * through the gate unreported. The opening delimiter is a lookbehind rather than something
- * the match consumes: `{"b":{"client_secret":"..."}}` gave `b` the `{` that `client_secret`
- * needed to be found by, and only that pair, so whether a secret was seen depended on what
- * an unrelated name three characters earlier happened to eat. And a bare value stops before
- * `{` and `[` as it already stops before `}` and `)`, because an opening brace begins a
- * nested structure rather than being a scalar anybody assigned.
+ * Two details keep one match from hiding the next. The opening delimiter is a lookbehind, not
+ * something the match consumes: in `{"b":{"client_secret":"..."}}` the match on `b` would take
+ * the `{` that `client_secret` is found by. And a bare value stops before `{` and `[` as it
+ * stops before `}` and `)`: an opening brace begins a nested structure, not an assigned scalar.
  */
 const assignmentPattern =
   /(?<=^|[\s,{[])["']?(\p{L}[\p{L}\p{N}_-]{0,63})["']?\s*[=:]\s*(?:(\[[^\]\n]*\])|"([^"]*)"|'([^']*)'|([^\s"',;{}[\])]+))/dgu;

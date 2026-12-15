@@ -1,10 +1,10 @@
 import { lstat, readFile } from "node:fs/promises";
-import { basename, dirname, extname, join } from "node:path";
+import { basename, dirname, extname, join, relative } from "node:path";
 import { declaredChecks } from "swarm-verify";
 import { gitText } from "swarm-verify/execution";
 import { baseFacts, importsOf, namedPaths, runtimeFacts, type ShownFile } from "./base-facts.ts";
 
-export type Runner = "vitest" | "jest" | "mocha" | "node" | "pytest";
+export type Runner = "vitest" | "jest" | "mocha" | "node" | "pytest" | "unittest";
 
 /** How the repository's tests are written and run, as the harness read it from the base. */
 export interface TestConventions {
@@ -46,6 +46,7 @@ export function runnerOf(command: string): Runner | null {
   for (const runner of ["vitest", "jest", "mocha", "pytest"] as const) {
     if (new RegExp(`\\b${runner}\\b`).test(command)) return runner;
   }
+  if (/\bruntests\.py\b/.test(command)) return "unittest";
   return /\bnode\b[^\n]*--test\b/.test(command) ? "node" : null;
 }
 
@@ -163,7 +164,7 @@ function sibling(example: string, requirement: string, runner: Runner): string {
   const dir = dirname(example);
   const name = basename(example);
   const tag = `swarm_${requirement.toLowerCase()}`;
-  if (runner === "pytest") {
+  if (runner === "pytest" || runner === "unittest") {
     const placed = name.startsWith("test_")
       ? `test_${tag}_${name.slice(5)}`
       : name.replace(/_test\.py$/, `_${tag}_test.py`);
@@ -174,7 +175,8 @@ function sibling(example: string, requirement: string, runner: Runner): string {
   return dir === "." ? placed : join(dir, placed);
 }
 
-function commandOf(runner: Runner, python: string, coverage: boolean): (path: string) => string {
+type Scripted = Exclude<Runner, "unittest">;
+function commandOf(runner: Scripted, python: string, coverage: boolean): (path: string) => string {
   switch (runner) {
     case "vitest":
       return (path) => `npx vitest run ${path}`;
@@ -191,6 +193,11 @@ function commandOf(runner: Runner, python: string, coverage: boolean): (path: st
   }
 }
 
+// A unittest script takes dotted modules named from its own directory, which it puts first on
+// the path: the checkout is put before an installed copy.
+const dotted = (from: string, paths: string) =>
+  paths.replace(/\S+/g, (path) => relative(from, path).replace(/\.py$/, "").replaceAll("/", "."));
+
 /**
  * The runner, the test files and the one test file the authored checks are modeled on, read from
  * the base before any edit. Null where the repository has no test runner this recognizes.
@@ -202,11 +209,13 @@ export async function testConventions(
   const tracked = (await gitText(workspace, ["ls-files"])).split("\n").filter(Boolean);
   const node = (await declaredRunner(workspace)) ?? (await nodeRunner(workspace));
   const pyproject = await readFile(join(workspace, "pyproject.toml"), "utf8").catch(() => "");
-  const runner: Runner | null =
-    node ??
-    (pyproject.length > 0 || tracked.some((path) => pythonTest.test(path)) ? "pytest" : null);
+  // A runtests.py of the project's own that is not a wrapper of pytest: unittest, run through it.
+  const script = tracked.find((path) => /^(tests\/)?runtests\.py$/.test(path)) ?? "";
+  const own = script && !(await readFile(join(workspace, script), "utf8")).includes("pytest");
+  const python3 = pyproject.length > 0 || tracked.some((path) => pythonTest.test(path));
+  const runner: Runner | null = node ?? (python3 ? (own ? "unittest" : "pytest") : null);
   if (runner === null) return null;
-  const pattern = runner === "pytest" ? pythonTest : nodeTest;
+  const pattern = runner === "pytest" || runner === "unittest" ? pythonTest : nodeTest;
   const tests = tracked.filter((path) => pattern.test(path) && !path.includes("node_modules/"));
   if (tests.length === 0) return null;
   const names = taskIdentifiers(task);
@@ -258,7 +267,10 @@ export async function testConventions(
         (one) => !facts.some((shown) => shown.path === one.path),
       ),
     pathFor: (requirement) => sibling(example.path, requirement, runner),
-    commandFor: commandOf(runner, python, coverage),
+    commandFor:
+      runner === "unittest"
+        ? (paths) => `PYTHONPATH=. ${python} ${script} ${dotted(dirname(script), paths)}`
+        : commandOf(runner, python, coverage),
   };
 }
 

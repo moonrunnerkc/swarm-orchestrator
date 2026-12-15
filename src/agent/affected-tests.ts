@@ -148,7 +148,7 @@ export function affectedTests(
 }
 
 export const testPattern = (conventions: TestConventions) =>
-  conventions.runner === "pytest" ? pythonTest : nodeTest;
+  conventions.runner === "pytest" || conventions.runner === "unittest" ? pythonTest : nodeTest;
 
 /** A report's file as a path to run: pytest's dotted module, turned to slashes, gets its suffix. */
 export const testPathOf = (file: string) => (/\.[\w]+$/.test(file) ? file : `${file}.py`);

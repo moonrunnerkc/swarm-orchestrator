@@ -1,17 +1,10 @@
 /**
  * What owns the `swarm` command, and what to do when the answer is wrong.
  *
- * The failure this exists for happens twice for the same reason and neither time is the tool's
- * own error to catch. A development checkout is linked into the global prefix with `npm link`,
- * and from then on the link owns the command: a registry install either fails outright, because
- * npm renames the existing entry aside and cannot rename a symlinked directory, or succeeds and
- * is shadowed by a stale bin that still points at the checkout. Both were seen on real machines,
- * on two operating systems, months apart, and both presented as something else: an `ENOTDIR`
- * during install, and a `swarm` with no `select` command.
- *
- * Nothing in this package can intercept that at install time, because npm fails before any
- * script of ours would run. What it can do is answer the question afterwards, and offer to fix
- * it rather than describing it.
+ * A development checkout linked into the global prefix with `npm link` owns the command: a
+ * registry install then fails outright, since npm cannot rename a symlinked directory aside, or
+ * succeeds and is shadowed by a bin that still points at the checkout. npm fails before any
+ * script of this package would run, so this answers the question afterwards and offers the fix.
  */
 
 export interface GlobalEntry {

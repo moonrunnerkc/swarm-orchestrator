@@ -61,6 +61,26 @@ describe("a repository's test conventions", () => {
     );
   });
 
+  it("runs a project's own unittest script by dotted module, the checkout first on the path", async () => {
+    const files = {
+      "tests/runtests.py": "import unittest\n",
+      "pkg/db.py": "class Query:\n    pass\n",
+      "tests/queries/test_query.py": "from pkg.db import Query\n",
+    };
+    const found = await testConventions(await repository(files), "fix Query ordering");
+    expect(found?.runner).toBe("unittest");
+    expect(found?.pathFor("R1")).toBe("tests/queries/test_swarm_r1_query.py");
+    expect(found?.commandFor("tests/queries/test_swarm_r1_query.py")).toBe(
+      "PYTHONPATH=. python3 tests/runtests.py queries.test_swarm_r1_query",
+    );
+    expect(found?.commandFor("tests/a/test_b.py tests/test_c.py")).toBe(
+      "PYTHONPATH=. python3 tests/runtests.py a.test_b test_c",
+    );
+    // A runtests.py that hands its arguments to pytest is pytest.
+    const wrapped = { ...files, "tests/runtests.py": "import pytest\n" };
+    expect((await testConventions(await repository(wrapped), "fix Query"))?.runner).toBe("pytest");
+  });
+
   // Names alone chose the test that listed the most of them, in a package the task never
   // touches, and a check laid there can fail to load for reasons that are not the task's.
   it("lays the check beside the class the task names, not beside the test that lists most of its words", async () => {

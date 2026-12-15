@@ -37,6 +37,31 @@ describe("the failing cases a run names", () => {
       failingCases("FAILED tests/test_a.py::TestScan::test_keeps_lines - assert 3 == 4"),
     ).toEqual([{ title: "test_keeps_lines", error: "assert 3 == 4" }]);
   });
+
+  it("reads unittest's failures and errors, each with the last line of its traceback", () => {
+    const rule = "-".repeat(70);
+    const output = [
+      "=".repeat(70),
+      "ERROR: test_err (queries.test_x.SwarmTests)",
+      rule,
+      "Traceback (most recent call last):",
+      '  File "tests/queries/test_x.py", line 9, in test_err',
+      "KeyError: 'boom'",
+      "",
+      "=".repeat(70),
+      "FAIL: test_bad (queries.test_x.SwarmTests)",
+      rule,
+      "Traceback (most recent call last):",
+      "AssertionError: 0 != 3 : three wanted",
+      "",
+      rule,
+      "Ran 3 tests in 0.002s",
+    ].join("\n");
+    expect(failingCases(output)).toEqual([
+      { title: "test_err", error: "KeyError: 'boom'" },
+      { title: "test_bad", error: "AssertionError: 0 != 3 : three wanted" },
+    ]);
+  });
 });
 
 describe("a check run one case at a time", () => {

@@ -4,8 +4,7 @@ const namesAScheme = /^[A-Za-z][A-Za-z0-9+.-]*:\/\//;
 /**
  * Every path one word of a command could open.
  *
- * A word is not a path, and a program is free to read more than one out of it. These shapes got
- * past a check that took the word whole, each found by attacking it:
+ * A word is not a path, and a program is free to read more than one out of it:
  *
  *   - `git show HEAD:.env` prints a credential file, and `HEAD:.env` resolves to a path inside
  *     the workspace that does not exist and matches no pattern. A revision and a path share one
@@ -16,10 +15,9 @@ const namesAScheme = /^[A-Za-z][A-Za-z0-9+.-]*:\/\//;
  *   - `git --git-dir=/elsewhere/.git log` reads outside the workspace through an option's value,
  *     so what is after an equals sign is offered as well.
  *
- * Offered rather than decided: each candidate goes through the same guard the word does, so being
- * wrong costs a denial or a confirmation on a word that was not a path, which is the guard's own
- * answer to a string it cannot read. A scheme is left alone because a URL is ordinary in these
- * commands and `//host/path` would resolve to an absolute path outside any workspace.
+ * Offered rather than decided: each candidate goes through the guard the word does, so a wrong
+ * one costs a denial or a confirmation. A scheme is left alone: a URL is ordinary in these
+ * commands, and `//host/path` would resolve to an absolute path outside any workspace.
  */
 export function pathsAWordCouldOpen(word: string): readonly string[] {
   // An empty word names no file, so it is not a path candidate. `sed -i '' 's/a/b/' file` is the

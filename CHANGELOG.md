@@ -48,6 +48,13 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   a tree of long files the model lost the file it had read a few turns before, read it again,
   and ended runs without an edit. Turns now stay whole while they fit three tenths of the
   context, up to a fixed cap, and never fewer than four.
+- **A project's own unittest script is a test runner.** A Python project whose tests run
+  through a `runtests.py` of its own, and not through pytest, had its authored checks run with
+  pytest all the same. Where pytest is not installed the check could never pass, and the run
+  could not finish. Such a script is now run with the test's dotted module, the checkout first
+  on the path, and its failures are read from unittest's report.
+- **A check whose runner is not installed is refused.** `No module named pytest` from the
+  interpreter was read as the check failing at the base, which is what a fix's check should do.
 - **A long reply no longer costs the run its memory.** The streamed reply was read whole again
   at every piece that arrived, so a turn of long reasoning grew the process until its container
   killed it. Each piece now adds only the lines it completes.

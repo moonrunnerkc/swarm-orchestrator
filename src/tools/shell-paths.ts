@@ -38,14 +38,11 @@ export function inlineProgram(
  * code, and a path built inside the code was never visible to this reader, which is the residual
  * the guard names for every allowed interpreter.
  *
- * A comment is not code: nothing in it is opened. Four diagnostics of one run were refused on
- * `/a/b` and `/b/c/d/a`, example paths the task text used, written into comments while the model
- * reasoned about them (src/tools/inline-program-denials.test.ts). The program is read by a
- * reader that knows where a comment, a string, a template and a regular expression begin and
- * end, so `//` inside a URL or `/\/\//` opens no comment, and a string is read as the one literal
- * it is whether or not it holds a space: `'Without partial /a vs b'` names no file any more than
- * `'/api/users'` does. Where the program cannot be read to its end (an unterminated string or
- * comment) the whole text is read word by word as before, which errs towards a denial.
+ * A comment is not code: nothing in it is opened (src/tools/inline-program-denials.test.ts). The
+ * reader knows where a comment, a string, a template and a regular expression begin and end, so
+ * `//` inside a URL or `/\/\//` opens no comment, and a string is the one literal it is whether
+ * or not it holds a space. Where the program cannot be read to its end (an unterminated string
+ * or comment) the whole text is read word by word, which errs towards a denial.
  */
 export function pathsInlineCodeCouldOpen(
   code: string,

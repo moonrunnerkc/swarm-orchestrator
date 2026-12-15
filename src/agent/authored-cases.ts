@@ -70,6 +70,9 @@ export function failingCases(output: string): FailingCase[] {
     const error = [match[2] ?? "", sections.get(title) ?? ""].join(" ").trim();
     if (title.length > 0) cases.push({ title, error });
   }
+  // unittest heads each failure with its name and class; the error is its traceback's last line.
+  for (const match of output.matchAll(/^(?:FAIL|ERROR): (\w+) \(\S+\)\n-+\n([\s\S]*?)\n\n/gm))
+    cases.push({ title: match[1] ?? "", error: (match[2] ?? "").split("\n").at(-1) ?? "" });
   // node:test lists each failure after "failing tests:": where it is, its title, then its error.
   for (const match of output.matchAll(/^test at \S+\n✖ (.+?) \([\d.]+ms\)\n\s*([^\n]*)/gm))
     cases.push({ title: (match[1] ?? "").trim(), error: (match[2] ?? "").trim() });
