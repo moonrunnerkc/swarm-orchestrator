@@ -61,6 +61,20 @@ describe("a repository's test conventions", () => {
     );
   });
 
+  // Names alone chose the test that listed the most of them, in a package the task never
+  // touches, and a check laid there can fail to load for reasons that are not the task's.
+  it("lays the check beside the class the task names, not beside the test that lists most of its words", async () => {
+    const repo = await repository({
+      "pkg/units/quantity.py": "class Quantity:\n    pass\n",
+      "pkg/units/tests/test_quantity.py": "from pkg import units as u\n",
+      "pkg/io/tests/test_ecsv.py":
+        "names = ['float16', 'float32', 'float64', 'dtype', 'Quantity']\n",
+    });
+    const task = "`Quantity` made from `float16` is upgraded to `float64`: keep its `dtype`.";
+    const conventions = await testConventions(repo, task);
+    expect(conventions?.pathFor("R1")).toBe("pkg/units/tests/test_swarm_r1_quantity.py");
+  });
+
   it("reads the runner from the declared checks before the manifest", async () => {
     expect(runnerOf("node --test")).toBe("node");
     expect(runnerOf("npx vitest run")).toBe("vitest");

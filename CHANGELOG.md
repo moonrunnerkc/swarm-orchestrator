@@ -48,6 +48,10 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   a tree of long files the model lost the file it had read a few turns before, read it again,
   and ended runs without an edit. Turns now stay whole while they fit three tenths of the
   context, up to a fixed cap, and never fewer than four.
+- **An authored check is laid beside a class the task names.** Its place was chosen by the
+  task's words alone, which picked whichever test listed the most of them: a task about
+  `Quantity` and `float16` had its check laid in a package of file readers, where it could
+  not load, and the run was blocked for want of a check.
 - **Reading what a change broke counts as progress, for twelve turns.** After the first change
   only another change counted, so a run whose edit broke tests that needed updating was ended
   six turns later while it was still reading them. Past twelve such turns the earlier rule

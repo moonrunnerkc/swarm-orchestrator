@@ -124,9 +124,8 @@ export function checksNote(now: Measured, before: Measured | null): string {
 const indent = (text: string) => text.split("\n").map((line) => `  ${line}`);
 
 /**
- * What each requirement's independent checks print before any change, where one fails: what
- * they hold the work to. Shown only after a change, a model that has yet to make one is left
- * to guess which reading of the task its checks took, and spends its turns on the guess.
+ * What each requirement's failing checks print before any change. Shown only after one, a
+ * model that has made none guesses which reading of the task they took.
  */
 export async function baseChecksNote(
   checks: TurnChecks,

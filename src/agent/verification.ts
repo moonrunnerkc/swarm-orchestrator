@@ -47,19 +47,14 @@ const suiteRuns = 4;
 
 /**
  * The time to hold back for final verification: one and a half times the last one, once one
- * has been timed, and until then what its runs of the suite cost, never under the default. A
- * suite of minutes is verified in several times that, and a run that held back less was
- * stopped at the wall mid-verification with nothing delivered.
+ * has been timed, and until then what its runs of the suite cost, never under the default.
  */
 export function verificationReserveMs(timedMs: number | null, suiteMs: number): number {
   if (timedMs !== null) return Math.max(30_000, Math.ceil(timedMs * 1.5));
   return Math.max(defaultReserveMs, suiteRuns * suiteMs);
 }
 
-/**
- * The time a run has left for turns. A turn that edits is followed by the affected tests and a
- * run of the suite to confirm what they show, so it costs two suite runs more than its reply.
- */
+/** The time left for turns. An edit is followed by its tests and a suite run to confirm them. */
 export function turnTime(
   deadline: number,
   verifier: Pick<Verifier, "reserveMs">,

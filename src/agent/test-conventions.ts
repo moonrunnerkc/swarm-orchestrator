@@ -135,12 +135,16 @@ async function definitionsOf(
   return [...found.values()].sort((a, b) => rank(a) - rank(b)).slice(0, 16);
 }
 
-/** How strongly a test file matches the task: the names it uses, and the modules it imports. */
+/**
+ * How strongly a test file matches the task: its names, its imports, and sitting beside a class
+ * the task names. Names alone pick whichever test lists most of them, in any package.
+ */
 function score(
   path: string,
   content: string,
   names: readonly string[],
   modules: readonly string[],
+  homes: readonly string[],
 ): number {
   const words = new Set(content.match(/[A-Za-z_]\w*/g) ?? []);
   const imports = content
@@ -150,7 +154,8 @@ function score(
   const named = names.filter((name) => words.has(name)).length * 5;
   const imported = modules.filter((module) => imports.includes(module)).length * 10;
   const pathed = names.filter((name) => path.toLowerCase().includes(name.toLowerCase())).length * 3;
-  return named + imported + pathed;
+  const near = homes.some((home) => path.startsWith(home)) ? 20 : 0;
+  return named + imported + pathed + near;
 }
 
 /** A sibling name the same include pattern collects: `a.test.ts` gives `a.swarm-r1.test.ts`. */
@@ -213,10 +218,13 @@ export async function testConventions(
   const modules = [
     ...new Set(definitions.map((one) => basename(one.path).replace(sourceFile, ""))),
   ];
+  const used = [...names, ...definitions.map((one) => one.name)];
+  const classes = definitions.filter((one) => one.text.startsWith("class "));
+  const homes = [...new Set(classes.map((one) => `${dirname(one.path)}/`))];
   let best: { path: string; content: string; score: number } | null = null;
   for (const path of tests) {
     const content = await readFile(join(workspace, path), "utf8").catch(() => "");
-    const value = score(path, content, [...names, ...definitions.map((one) => one.name)], modules);
+    const value = score(path, content, used, modules, homes);
     if (
       best === null ||
       value > best.score ||
