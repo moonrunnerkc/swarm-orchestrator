@@ -20,6 +20,7 @@ export async function callModel(input: {
   readonly messages: readonly Message[];
   readonly maxTokens: number;
   readonly sampled: boolean;
+  readonly plain: boolean;
   readonly prompt: number;
   readonly step: number;
   readonly usage: Usage;
@@ -32,6 +33,7 @@ export async function callModel(input: {
       signal: input.signal,
       maxTokens: input.maxTokens,
       sampled: input.sampled,
+      plain: input.plain,
       // A new seed each turn: under one, sampled replies to like requests come out alike.
       seed: input.step,
       // A reply's first block is the turn: what a model writes after it is never generated.

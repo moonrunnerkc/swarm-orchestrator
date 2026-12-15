@@ -54,6 +54,8 @@ interface TurnOptions {
   readonly sampled?: boolean;
   /** The seed of a sampled reply: under one seed, sampling a like request draws a like reply. */
   readonly seed?: number;
+  /** Reply without reasoning first: asked after a turn the reasoning took whole and left empty. */
+  readonly plain?: boolean;
   /** End the turn once the reply so far holds all the caller reads; a client that streams asks it. */
   readonly until?: (content: string) => boolean;
   /** A JSON schema the reply must satisfy, enforced by the runtime where it can. */

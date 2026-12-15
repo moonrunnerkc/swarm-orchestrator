@@ -161,6 +161,31 @@ describe("an exact repeat at temperature 0", () => {
     expect(ran.stop).not.toBe("no-progress");
   });
 
+  it("asks for a reply without reasoning after a turn the reasoning took whole", async () => {
+    const plain: boolean[] = [];
+    const base = scripted([]);
+    const model: LoopOptions["model"] = {
+      ...base,
+      async complete(messages, options) {
+        plain.push(options.plain === true);
+        const reply = await base.complete(messages, options);
+        // Cut at the cap with nothing written, once; then a command.
+        return plain.length === 1
+          ? { ...reply, content: "", truncated: true }
+          : { ...reply, content: bash(`ls src # ${plain.length}`) };
+      },
+    };
+    const outcome = { decision: "allowed" as const, output: "the file\n", exitCode: 0, record: "" };
+    const chokepoint: Chokepoint = {
+      run: async () => outcome,
+      edit: noEdits.edit,
+      check: noEdits.check,
+    };
+    const options = await replayOptions(model, chokepoint, "Restrict the route to its owner.");
+    await runLoop({ ...options, maxSteps: 3 });
+    expect(plain).toEqual([false, true, false]);
+  });
+
   // A model also goes round two or three reads, never the same one twice in a row, and with
   // only the last turn compared each of them passed for new.
   it("is recognized when the command was run some turns before, not only the last", async () => {

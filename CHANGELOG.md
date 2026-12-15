@@ -53,6 +53,10 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   pytest all the same. Where pytest is not installed the check could never pass, and the run
   could not finish. Such a script is now run with the test's dotted module, the checkout first
   on the path, and its failures are read from unittest's report.
+- **A turn the reasoning took whole is followed by one without it.** A model could spend a
+  turn's whole token allowance reasoning, write nothing, and do the same on the next turn. The
+  turn after a reply cut off empty is now asked with thinking off, where the model has a level
+  above `minimal` to turn off.
 - **A fix's check that crashes on its own mistake is refused where the task is about a crash
   too.** Wording that named any error let through a check that raised before asserting, whatever
   it raised. It is let through now only where what it raises names something the task does.

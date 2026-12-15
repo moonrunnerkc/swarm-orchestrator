@@ -107,11 +107,11 @@ export function ollamaChat(options: {
   const think = options.think ?? false;
   const complete: ModelClient["complete"] = async (
     messages,
-    { signal, maxTokens, sampled, seed, until, schema },
+    { signal, maxTokens, sampled, seed, until, schema, plain },
   ) => {
-    // A reply held to a schema is drafted, not deliberated: above `minimal` the reasoning can
-    // take the whole turn before the first brace, and the draft never arrives.
-    const level = schema !== undefined && think !== "minimal" ? false : think;
+    // A reply held to a schema, or one after a turn the reasoning took whole, is written and
+    // not deliberated: above `minimal` the reasoning can take the turn and nothing arrives.
+    const level = (schema !== undefined || plain === true) && think !== "minimal" ? false : think;
     const body = JSON.stringify({
       model: options.model,
       messages,

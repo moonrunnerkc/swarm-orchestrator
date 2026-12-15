@@ -24,10 +24,8 @@ const credentialPatterns: readonly RegExp[] = [
  */
 /**
  * The toolchains here are the ones the gates themselves run: node's, and python's, go's and
- * rust's, which project detection assembles a tests gate from. A list that let the harness
- * run `pytest -q` as a gate and refused the model the same command left every Python task
- * unfinishable through the shell, which a campaign of fifty repositories showed. Each is an
- * interpreter, which is the residual the build guide names for node and npm already.
+ * rust's, which project detection assembles a tests gate from. A command the harness runs as a
+ * gate is one the model may run too. Each is an interpreter, the residual the guard names.
  */
 export const defaultShellAllowlist: readonly string[] = [
   "cargo",

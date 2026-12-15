@@ -261,7 +261,9 @@ describe("Ollama's native chat", () => {
     await low.complete([], turn);
     await low.complete([], { ...turn, schema });
     await ollamaChat({ ...one, think: "minimal" }).complete([], { ...turn, schema });
-    expect(levels).toEqual(["low", false, "minimal"]);
+    // So with a turn asked to act without reasoning, after one the reasoning took whole.
+    await low.complete([], { ...turn, plain: true });
+    expect(levels).toEqual(["low", false, "minimal", false]);
     expect(low.pins).toMatchObject({ think: "low", thinkSchema: false });
     expect(thinkingFor(undefined)).toBe(false);
   });

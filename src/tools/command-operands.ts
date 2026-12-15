@@ -8,9 +8,7 @@ import { pathsAWordCouldOpen } from "./word-paths.ts";
 const shells = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
 
 /**
- * The paths one simple command could open, or null where it cannot be read.
- *
- * A word is a path where the program opens it, which is a property of the program and the
+ * The paths one simple command could open, or null where it cannot be read. A word is a path where the program opens it, which is a property of the program and the
  * position, not of the word: `sed -n '/function f/,/}/p' a.ts` opens `a.ts` and runs the rest as
  * a script, `printf '%s' /x > out` opens only `out`. Where the program is known (argument-grammars.ts),
  * its operands are offered, its patterns and printed text are not, and a script it runs is read
