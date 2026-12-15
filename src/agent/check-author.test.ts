@@ -85,10 +85,18 @@ describe("the check author", () => {
     expect(await readdir(join(repo, "test"))).toEqual(["half.test.mjs"]);
   });
 
-  it("names why no check survives two rejected attempts", async () => {
+  it("names why no check survives its attempts, the last of them sampled where the refusal repeats", async () => {
     const { repo, evidence, chokepoint } = await base();
+    const model = scripted([], { author: ["I would test it."] });
+    const sampled: (boolean | undefined)[] = [];
     const authored = await authorChecks({
-      model: scripted([], { author: ["I would test it."] }),
+      model: {
+        ...model,
+        complete: (messages, turn) => {
+          sampled.push(turn.sampled);
+          return model.complete(messages, turn);
+        },
+      },
       chokepoint,
       evidence,
       workspace: repo,
@@ -97,10 +105,11 @@ describe("the check author", () => {
       turnTokens: 1000,
     });
     expect(authored.test).toBeNull();
-    // The same reason twice: no third attempt.
+    // At temperature 0 the same refusal is answered the same, so the third reply is sampled.
     expect(authored.failure).toMatch(
-      /2 attempts were rejected: the reply is not the JSON object asked for/,
+      /3 attempts were rejected: the reply is not the JSON object asked for/,
     );
+    expect(sampled).toEqual([undefined, undefined, true]);
   });
 
   it("tries a third time only where the second was refused for a new reason", async () => {

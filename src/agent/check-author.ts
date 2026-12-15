@@ -48,7 +48,7 @@ export interface Authored {
 /**
  * The check-authoring stage for one requirement: a fresh-context call that sees the requirement
  * and the repository's test conventions, never a diff, then the harness's run of what it wrote
- * at the base. A check that passes there is rejected and the author tries once more with why.
+ * at the base. A check that is rejected there is tried again with why, twice at most.
  */
 export async function authorChecks(input: {
   readonly model: ModelClient;
@@ -85,16 +85,17 @@ export async function authorChecks(input: {
     ...tokens,
     ...rest,
   });
-  // One retry with the reason, and a third only where the second was refused for a new one: a
-  // check that cannot run hides its next fault until the first is gone.
+  // Two retries with the reason: a check that cannot run hides its next fault until the first
+  // is gone. A refusal repeated is answered the same at temperature 0, so the last is sampled.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    if (attempt === 3 && attempts[0]?.join("; ") === attempts[1]?.join("; ")) break;
+    const repeated = attempt === 3 && attempts[0]?.join("; ") === attempts[1]?.join("; ");
     let content: string;
     try {
       const reply = await drafted(input.model, messages, {
         signal: input.signal,
         maxTokens: input.turnTokens,
         schema: authorSchema,
+        ...(repeated ? { sampled: true, seed: attempt } : {}),
       });
       content = reply.content;
       tokens = {

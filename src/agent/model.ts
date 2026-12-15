@@ -257,11 +257,7 @@ export function openAiCompatible(options: {
 export async function drafted(
   model: ModelClient,
   messages: readonly Message[],
-  options: {
-    readonly signal?: AbortSignal | undefined;
-    readonly maxTokens: number;
-    readonly schema?: Readonly<Record<string, unknown>>;
-  },
+  options: Parameters<ModelClient["complete"]>[1],
 ): Promise<{ readonly content: string } & Record<"inputTokens" | "outputTokens", number>> {
   const reply = await model.complete(messages, options);
   const content = reply.content.trim().length > 0 ? reply.content : (reply.reasoning ?? "");

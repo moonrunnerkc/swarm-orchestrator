@@ -48,6 +48,11 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   a tree of long files the model lost the file it had read a few turns before, read it again,
   and ended runs without an edit. Turns now stay whole while they fit three tenths of the
   context, up to a fixed cap, and never fewer than four.
+- **The check author's last attempt is sampled where its refusal repeats.** A draft refused
+  twice for the same reason ended the authoring, and the run with it where nothing else could
+  judge the change. At temperature 0 the same refusal is answered the same, so the third
+  attempt, which was made only after a new refusal, is now always made and sampled after a
+  repeated one.
 - **An authored check is laid beside a class the task names.** Its place was chosen by the
   task's words alone, which picked whichever test listed the most of them: a task about
   `Quantity` and `float16` had its check laid in a package of file readers, where it could

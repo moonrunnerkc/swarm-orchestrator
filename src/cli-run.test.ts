@@ -70,8 +70,8 @@ describe("swarm run against the stub endpoint", () => {
     ]);
     await stub.close();
     expect(ran.stdout).toContain("stop         step-budget");
-    // The check author's two attempts (its replies follow no form of its own), then two turns.
-    expect(stub.requests).toHaveLength(4);
+    // The check author's three attempts (its replies follow no form of its own), then two turns.
+    expect(stub.requests).toHaveLength(5);
     for (const body of stub.requests) expect(body).toMatchObject({ max_tokens: 512 });
   });
 
