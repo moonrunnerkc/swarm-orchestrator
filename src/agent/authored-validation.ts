@@ -10,7 +10,7 @@ export { plainOutput } from "./authored-cases.ts";
 const excerpt = (text: string) => text.slice(-1500);
 
 export const notCollected =
-  /No test files found|no tests ran|collected 0 items|file or directory not found|No tests found/i;
+  /No test files found|no tests ran|collected 0 items|file or directory not found|No tests found|^Ran 0 tests|: No module named [\w.]+\s*$/im;
 // Node reports an export the base lacks as a SyntaxError too; that is the failure a feature's
 // check should have, not a check that does not parse.
 export const unparsable =

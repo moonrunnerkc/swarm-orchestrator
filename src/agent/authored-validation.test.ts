@@ -47,6 +47,17 @@ describe("an authored control case", () => {
     expect(ran.reasons).toEqual([]);
   });
 
+  it("refuses a check whose runner is not installed: that is no failure of the code", async () => {
+    const workspace = await mkdtemp(join(tmpdir(), "control-"));
+    const output = "/opt/env/bin/python3: No module named pytest\n";
+    const ran = await runAtBase(printing(output), workspace, test, task, "fix");
+    expect(ran.reasons).toEqual([`the runner did not collect it: ${output}`]);
+    // A module the test itself imports and the base lacks is the check's failure to judge.
+    const missing = "ModuleNotFoundError: No module named 'reviewers'\n";
+    const judged = await runAtBase(printing(missing), workspace, test, task, "feature");
+    expect(judged.reasons.join()).not.toContain("did not collect");
+  });
+
   // main() run in an empty directory prints that it is not a git repository, and the control's
   // assertion holds with orchestrate never called.
   it("refuses the check where the control, run alone, makes the code print an error", async () => {
