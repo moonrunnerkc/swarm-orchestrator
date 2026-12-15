@@ -110,8 +110,8 @@ export type Post = (
   body: string,
   options: {
     readonly signal: AbortSignal;
-    /** Asked as the body arrives: true ends the exchange with what has come. */
-    readonly enough?: (text: string) => boolean;
+    /** Given each piece of the body as it arrives: true ends the exchange with what has come. */
+    readonly enough?: (piece: string) => boolean;
   },
 ) => Promise<{ readonly status: number; readonly text: string }>;
 
@@ -125,11 +125,12 @@ export const nodePost: Post = (url, headers, body, { signal, enough }) =>
     const send = url.startsWith("https:") ? httpsRequest : httpRequest;
     const outgoing = send(url, { method: "POST", headers, signal }, (response) => {
       const chunks: Buffer[] = [];
+      const pieces = new TextDecoder();
       const done = () =>
         settle({ status: response.statusCode ?? 0, text: Buffer.concat(chunks).toString("utf8") });
       response.on("data", (chunk: Buffer) => {
         chunks.push(chunk);
-        if (enough?.(Buffer.concat(chunks).toString("utf8")) !== true) return;
+        if (enough?.(pieces.decode(chunk, { stream: true })) !== true) return;
         // Closing the connection is what tells the server to stop generating.
         done();
         outgoing.destroy();

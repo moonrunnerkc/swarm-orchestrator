@@ -48,6 +48,9 @@ The agent. The verifier it consumes, `swarm-verify`, has its own changelog in
   a tree of long files the model lost the file it had read a few turns before, read it again,
   and ended runs without an edit. Turns now stay whole while they fit three tenths of the
   context, up to a fixed cap, and never fewer than four.
+- **A long reply no longer costs the run its memory.** The streamed reply was read whole again
+  at every piece that arrived, so a turn of long reasoning grew the process until its container
+  killed it. Each piece now adds only the lines it completes.
 - **The check author's last attempt is sampled where its refusal repeats.** A draft refused
   twice for the same reason ended the authoring, and the run with it where nothing else could
   judge the change. At temperature 0 the same refusal is answered the same, so the third

@@ -51,33 +51,34 @@ const chunkSchema = z.object({
 type Chunk = z.infer<typeof chunkSchema>;
 type Call = NonNullable<NonNullable<Chunk["message"]>["tool_calls"]>[number];
 
-/** A streamed reply so far: its text, its reasoning, and the last whole line, which ends it. */
-function readStream(text: string): {
-  readonly content: string;
-  readonly thinking: string;
-  readonly calls: readonly Call[];
-  readonly last: Chunk | null;
-} {
-  let content = "";
-  let thinking = "";
-  const calls: Call[] = [];
-  let last: Chunk | null = null;
-  for (const line of text.split("\n")) {
-    let json: unknown;
-    try {
-      json = JSON.parse(line);
-    } catch {
-      // The line still arriving, or the blank after the last.
-      continue;
+/**
+ * A streamed reply read as it arrives: its text, its reasoning and its last whole line. Each
+ * piece adds only the lines it completes: reading the whole again at every piece cost a long
+ * reply more memory than the run had.
+ */
+function streamReader() {
+  const read = { content: "", thinking: "", calls: [] as Call[], last: null as Chunk | null };
+  let partial = "";
+  return (piece: string) => {
+    const lines = `${partial}${piece}`.split("\n");
+    partial = lines.pop() ?? "";
+    for (const line of lines) {
+      let json: unknown;
+      try {
+        json = JSON.parse(line);
+      } catch {
+        // The blank after the last line, or a line that is not the runtime's.
+        continue;
+      }
+      const chunk = chunkSchema.safeParse(json);
+      if (!chunk.success) continue;
+      read.last = chunk.data;
+      read.content += chunk.data.message?.content ?? "";
+      read.thinking += chunk.data.message?.thinking ?? "";
+      read.calls.push(...(chunk.data.message?.tool_calls ?? []));
     }
-    const chunk = chunkSchema.safeParse(json);
-    if (!chunk.success) continue;
-    last = chunk.data;
-    content += chunk.data.message?.content ?? "";
-    thinking += chunk.data.message?.thinking ?? "";
-    calls.push(...(chunk.data.message?.tool_calls ?? []));
-  }
-  return { content, thinking, calls, last };
+    return read;
+  };
 }
 
 const ms = (nanoseconds: number | undefined) =>
@@ -135,14 +136,15 @@ export function ollamaChat(options: {
     while (response === null) {
       const limit = options.timeoutMs ?? 900_000;
       const timeout = AbortSignal.timeout(limit);
+      const arriving = streamReader();
       try {
         response = await send(url, { "content-type": "application/json" }, body, {
           signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]),
           ...(until === undefined
             ? {}
             : {
-                enough: (text: string) => {
-                  ended = until(readStream(text).content);
+                enough: (piece: string) => {
+                  ended = until(arriving(piece).content);
                   return ended;
                 },
               }),
@@ -167,7 +169,7 @@ export function ollamaChat(options: {
         retries += 1;
       }
     }
-    const read = readStream(response.text);
+    const read = streamReader()(`${response.text}\n`);
     // The runtime could not read the model's output as the tool call it took it for: a reply
     // in no form, which the model is told, and not a failure of the endpoint. It says so in
     // more than one way, so an error that ends a reply already under way is read the same.

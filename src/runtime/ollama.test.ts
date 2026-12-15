@@ -151,6 +151,22 @@ describe("Ollama's native chat", () => {
     });
   });
 
+  it("reads a stream whose pieces end mid-line, each line once", async () => {
+    const whole = `${line("```bash\nls")}${line("\n```\n")}`;
+    const seen: string[] = [];
+    const post: Post = async (_url, _headers, _body, { enough }) => {
+      // Cut inside a line: the reader holds the part until the rest of it arrives.
+      for (const piece of [whole.slice(0, 20), whole.slice(20, 55), whole.slice(55)])
+        enough?.(piece);
+      return { status: 200, text: whole };
+    };
+    const chat = ollamaChat({ base: "http://x", model: "q", contextTokens: 8192, post });
+    const until = (content: string) => seen.push(content) < 0;
+    expect((await chat.complete([], { ...turn, until })).content).toBe("```bash\nls\n```");
+    expect(seen.at(-1)).toBe("```bash\nls\n```\n");
+    expect(new Set(seen).size).toBeLessThanOrEqual(3);
+  });
+
   it("ends the exchange once the caller has all it reads, and reports no count it did not get", async () => {
     const chunks = [line("```bash\nls\n```\n"), line("\n```bash\n"), line("rm -rf src\n```")];
     let sent = 0;
@@ -159,7 +175,7 @@ describe("Ollama's native chat", () => {
       for (const chunk of chunks) {
         text += chunk;
         sent += 1;
-        if (enough?.(text) === true) break;
+        if (enough?.(chunk) === true) break;
       }
       return { status: 200, text };
     };
