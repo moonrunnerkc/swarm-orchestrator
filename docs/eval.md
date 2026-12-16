@@ -28,6 +28,33 @@ trials, with a Wilson 95% interval; each pair of arms gets an exact McNemar test
 both judged. For `swarm run`, each row also records the stop reason and the verifier's last verdict from
 the outcome block the trial printed, and the page counts them beside the benchmark's judgment.
 
+### How the December 2026 comparison was run
+
+The task set is the first 32 tasks of the frozen SWE-bench Verified list, for every arm. `qwen4`
+ran all of them in every arm. `inkling-2-mini` was stopped part way through at the owner's
+request, so its section of the results page covers the tasks finished by then.
+
+- **Request settings differ by arm.** `swarm run` reaches Ollama through its own API and pins the
+  context length, sampling and thinking level, and caps each reply. The other two arms use the
+  OpenAI-compatible endpoint at the server's defaults and set no cap on a reply. On
+  `inkling-2-mini` a request that reasoned in a loop held those arms until the benchmark's time
+  limit.
+- **The swarm rows are from more than one commit.** Defects in `swarm run` were found by reading
+  failed trials and fixed while the comparison ran. After each fix, the trials the defect had
+  touched were set aside and run again at the new commit, chosen by reading every stored trial
+  for the defect and not by whether the trial had passed. Passing trials were repeated on those
+  terms and some then failed. Each row records its commit, and a set-aside row is kept beside the
+  store with an `.invalid-<reason>` suffix, which the report does not read. The other two arms
+  had no such repairs and one attempt per task.
+- **A trial whose agent never started was run again, for any arm.** A setup step that timed out
+  or an image that could not be pulled left no result to judge. A trial whose agent started and
+  was then killed or timed out is that arm's result and stands; OpenCode was killed for memory
+  at the task container's limit in several trials.
+- **The agents can reach the network.** A task is a past issue of a public project. The results
+  page counts, per arm, the trials whose record shows a fetch of the project's upstream. The
+  prompt of `swarm run` forbids it; nothing enforces that.
+- **`--review` was off.** The arm runs `swarm run` as eval/harbor/swarm_agent.py shows.
+
 ### What it needs
 
 - Docker. SWE-bench Verified images are x86_64 only, so on Apple silicon the evaluation uses
