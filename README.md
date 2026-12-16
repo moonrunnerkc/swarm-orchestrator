@@ -109,6 +109,42 @@ report       ~/.swarm/sessions/<id>/final/report.md
 An incomplete run still delivers its patch and names what is missing. Nothing the model says can
 turn an unverified requirement into a satisfied one.
 
+## Where the agent stands
+
+The comparison in [docs/results.md](docs/results.md) put `swarm run` beside mini-SWE-agent and
+OpenCode on the same SWE-bench Verified tasks, model and machine. Read that page for the counts,
+intervals and paired tests; in words:
+
+- On `qwen4`, over the whole task set, `swarm run` solved fewer tasks than either of the other
+  two agents. No pairwise difference is statistically distinguishable at this sample size.
+- On `inkling-2-mini`, the comparison was stopped part way through the task set, so that section
+  covers fewer tasks and is weaker evidence. The three agents are close there.
+- `swarm run` took several times longer per task than the other two on `qwen4`.
+
+What the runs showed about why:
+
+- **It stops when its own check passes.** The check is written from the task text by a separate
+  model call. Where that check is narrower than what the task needs, the run ends as complete
+  with a change the benchmark's tests reject. The results page counts these: runs that stopped
+  as complete beside how many of them passed.
+- **Its time goes to running tests.** After an edit it reruns the project's test check, and at
+  the end the verifier reruns the checks at the base and on the change. On a project with a
+  large suite that takes most of the time allowed, and the model is cut off after a few edits.
+- **It caps a reply's length.** A model that reasons in a loop loses one turn here, where an
+  agent with no cap loses the rest of its run. This is the one place the runs favored it.
+
+What it does that the other two do not: it does not call a run complete while a check it holds
+fails, it reports when a change breaks a test that passed before, and it leaves a signed record
+of what was run. The comparison does not measure whether that is worth the tasks it costs, and
+`complete` was wrong often enough against the benchmark's tests that it is not a reason to skip
+review. The opt-in `--review` pass was not part of the comparison.
+
+The same work found and fixed defects that had been costing runs: a reply reader whose memory
+grew with every piece of a long reply, authored checks run with a test runner the project does
+not have, checks accepted though they failed for reasons of their own, and turns lost whole to
+reasoning. Each is in [CHANGELOG.md](CHANGELOG.md), and how the affected runs were repeated is
+in [docs/eval.md](docs/eval.md).
+
 ## What the evidence shows, and what it does not
 
 Each verification is signed. The signature makes the record tamper-evident: a changed patch or
